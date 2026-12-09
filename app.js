@@ -41,6 +41,44 @@
     }
   }
 
+  /* Reduced motion: animated numbers and fills land instantly. */
+  var REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /* Count-up for dashboard numbers: a fast 350ms ease-out tick that
+     always lands exactly on the target (and snaps instantly when
+     reduced motion is requested or a re-render interrupts). */
+  var countTimers = {};
+  function countUp(el, target, decimals) {
+    if (!el) return;
+    var key = el.id || '';
+    if (countTimers[key]) { cancelAnimationFrame(countTimers[key]); delete countTimers[key]; }
+    if (REDUCED || typeof target !== 'number' || !isFinite(target)) {
+      el.textContent = decimals ? target.toFixed(decimals) : String(target);
+      return;
+    }
+    var t0 = null, DUR = 350;
+    function frame(ts) {
+      if (t0 === null) t0 = ts;
+      var p = Math.min(1, (ts - t0) / DUR);
+      var eased = 1 - Math.pow(1 - p, 3);
+      var v = target * eased;
+      el.textContent = decimals ? v.toFixed(decimals) : String(Math.round(v));
+      if (p < 1) { countTimers[key] = requestAnimationFrame(frame); }
+      else { el.textContent = decimals ? target.toFixed(decimals) : String(target); delete countTimers[key]; }
+    }
+    countTimers[key] = requestAnimationFrame(frame);
+  }
+
+  /* Animated fill: width/offset set in a rAF so the CSS transition
+     actually plays from the resting 0 state after each render. */
+  function animateFill(el, pct) {
+    if (!el) return;
+    el.style.width = '0%';
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { el.style.width = Math.max(0, Math.min(100, pct)) + '%'; });
+    });
+  }
+
   var toastTimer = null;
   function toast(msg) {
     var t = $('toast');
@@ -186,19 +224,42 @@
     renderBackupLine();
     if (empty) return;
     var agg = P.aggregateLog(record.sessions);
-    $('dash-sessions').textContent = agg.count;
-    $('dash-minutes').textContent = agg.totalMinutes;
-    $('dash-week').textContent = P.weekMinutes(record.sessions, todayISO());
+    var weekMin = P.weekMinutes(record.sessions, todayISO());
+    countUp($('dash-sessions'), agg.count, 0);
+    countUp($('dash-minutes'), agg.totalMinutes, 0);
+    countUp($('dash-week'), weekMin, 0);
+    animateFill($('dash-week-bar'), agg.totalMinutes > 0 ? (weekMin / agg.totalMinutes) * 100 : 0);
+    var wkNote = $('dash-week-note');
+    if (wkNote) wkNote.textContent = agg.totalMinutes > 0
+      ? Math.round((weekMin / agg.totalMinutes) * 100) + '% of all your practice minutes'
+      : '';
     var ms = P.matchStats(record.matches);
     $('dash-matches').textContent = ms.played ? ms.wins + 'W – ' + ms.losses + 'L' : '—';
     var latest = record.assessments[record.assessments.length - 1];
+    var ring = $('dash-ring-fg'), RING_C = 188.5;
     if (latest) {
       var sum = P.assessmentSummary(latest.scores);
-      $('dash-skill').textContent = sum.average !== null ? sum.average.toFixed(1) : '—';
+      if (sum.average !== null) {
+        countUp($('dash-skill'), sum.average, 1);
+        if (ring) {
+          ring.style.strokeDashoffset = RING_C;
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              ring.style.strokeDashoffset = String(RING_C * (1 - sum.average / 5));
+            });
+          });
+        }
+      } else {
+        $('dash-skill').textContent = '—';
+        if (ring) ring.style.strokeDashoffset = RING_C;
+      }
       $('dash-weak').textContent = sum.lowest.length ? sum.lowest[0].skill + ' (' + sum.lowest[0].score + ')' : '—';
+      animateFill($('dash-weak-bar'), sum.lowest.length ? (sum.lowest[0].score / 5) * 100 : 0);
     } else {
       $('dash-skill').textContent = '—';
+      if (ring) ring.style.strokeDashoffset = RING_C;
       $('dash-weak').textContent = '—';
+      animateFill($('dash-weak-bar'), 0);
     }
     var topFam = null, topMin = 0;
     P.FAMILIES.forEach(function (f) {
@@ -253,23 +314,34 @@
     return Math.max(top, Math.min(bot, baseY));
   }
 
+  var chartUid = 0;
   function lineChartSVG(points, yMin, yMax, color, step) {
     step = step || 1;
+    chartUid += 1;
+    var gid = 'lg' + chartUid;
     var W = 340, H = 190, L = 30, R = 10, T = 14, B = 26;
     var iw = W - L - R, ih = H - T - B;
     function X(i) { return L + (points.length === 1 ? iw / 2 : (i / (points.length - 1)) * iw); }
     function Y(v) { return T + (1 - (v - yMin) / (yMax - yMin)) * ih; }
-    var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Line chart">';
+    var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Line chart">' +
+      '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="' + color + '" stop-opacity=".30"/>' +
+      '<stop offset="1" stop-color="' + color + '" stop-opacity=".02"/></linearGradient></defs>';
     for (var gv = yMin; gv <= yMax + 1e-9; gv += step) {
       gv = Math.round(gv * 100) / 100;
       s += '<line x1="' + L + '" y1="' + Y(gv) + '" x2="' + (W - R) + '" y2="' + Y(gv) + '" class="chart-grid"/>' +
         '<text x="' + (L - 5) + '" y="' + (Y(gv) + 3) + '" class="chart-axis" text-anchor="end">' + gv + '</text>';
     }
-    s += '<polyline fill="none" stroke="' + color + '" stroke-width="2.5" points="' +
-      points.map(function (p, i) { return X(i).toFixed(1) + ',' + Y(p.y).toFixed(1); }).join(' ') + '"/>';
+    var ptsStr = points.map(function (p, i) { return X(i).toFixed(1) + ',' + Y(p.y).toFixed(1); }).join(' ');
+    /* Gradient area under the line: a <path> (the smoke suite counts
+       exactly one <polyline> per line chart — that stays the line). */
+    s += '<path class="area-fill" fill="url(#' + gid + ')" d="M' +
+      points.map(function (p, i) { return X(i).toFixed(1) + ' ' + Y(p.y).toFixed(1); }).join(' L') +
+      ' L' + X(points.length - 1).toFixed(1) + ' ' + (T + ih) + ' L' + X(0).toFixed(1) + ' ' + (T + ih) + ' Z"/>';
+    s += '<polyline class="draw-line" pathLength="1" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' + ptsStr + '"/>';
     points.forEach(function (p, i) {
       var lx = Math.max(26, Math.min(W - 26, X(i))); // keep date labels inside the viewBox
-      s += '<circle cx="' + X(i) + '" cy="' + Y(p.y) + '" r="4" fill="' + color + '"/>' +
+      s += '<circle class="dot" style="animation-delay:' + (0.35 + i * 0.12) + 's" cx="' + X(i) + '" cy="' + Y(p.y) + '" r="4.5" fill="' + color + '" stroke="#fff" stroke-width="1.6"/>' +
         '<text x="' + valX(X(i), p.label, W, L) + '" y="' + valY(Y(p.y) - 8, H) + '" class="chart-val" text-anchor="middle">' + p.label + '</text>' +
         '<text x="' + lx + '" y="' + (H - 8) + '" class="chart-axis" text-anchor="middle">' + esc(shortDate(p.x)) + '</text>';
     });
@@ -290,7 +362,7 @@
     });
     bars.forEach(function (b, i) {
       var cx = L + slot * i + slot / 2;
-      s += '<rect x="' + (cx - bw / 2) + '" y="' + Y(b.y) + '" width="' + bw + '" height="' + (T + ih - Y(b.y)) + '" rx="3" fill="' + color + '"/>' +
+      s += '<rect class="bar-anim" style="animation-delay:' + (i * 0.09) + 's" x="' + (cx - bw / 2) + '" y="' + Y(b.y) + '" width="' + bw + '" height="' + (T + ih - Y(b.y)) + '" rx="3" fill="' + color + '"/>' +
         '<text x="' + valX(cx, b.y, W, L) + '" y="' + valY(Y(b.y) - 5, H) + '" class="chart-val" text-anchor="middle">' + b.y + '</text>' +
         '<text x="' + Math.max(26, Math.min(W - 26, cx)) + '" y="' + (H - 8) + '" class="chart-axis" text-anchor="middle">' + esc(b.xlabel) + '</text>';
     });
@@ -314,8 +386,8 @@
     });
     groups.forEach(function (g, i) {
       var cx = L + slot * i + slot / 2;
-      s += '<rect x="' + (cx - bw - 1) + '" y="' + Y(g.a) + '" width="' + bw + '" height="' + (T + ih - Y(g.a)) + '" fill="#1e7a4f"/>' +
-        '<rect x="' + (cx + 1) + '" y="' + Y(g.b) + '" width="' + bw + '" height="' + (T + ih - Y(g.b)) + '" fill="#e63b2e"/>' +
+      s += '<rect class="bar-anim" style="animation-delay:' + (i * 0.09) + 's" x="' + (cx - bw - 1) + '" y="' + Y(g.a) + '" width="' + bw + '" height="' + (T + ih - Y(g.a)) + '" rx="2" fill="#1e7a4f"/>' +
+        '<rect class="bar-anim" style="animation-delay:' + (i * 0.09 + 0.05) + 's" x="' + (cx + 1) + '" y="' + Y(g.b) + '" width="' + bw + '" height="' + (T + ih - Y(g.b)) + '" rx="2" fill="#e63b2e"/>' +
         '<text x="' + valX(cx - bw / 2 - 1, g.a, W, L) + '" y="' + valY(Y(g.a) - 4, H, 15) + '" class="chart-val" text-anchor="middle">' + g.a + '</text>' +
         '<text x="' + valX(cx + bw / 2 + 1, g.b, W, L) + '" y="' + valY(Y(g.b) - 4, H, 15) + '" class="chart-val" text-anchor="middle">' + g.b + '</text>' +
         '<text x="' + Math.max(26, Math.min(W - 26, cx)) + '" y="' + (H - 8) + '" class="chart-axis" text-anchor="middle">' + esc(g.xlabel) + '</text>';
@@ -584,11 +656,11 @@
     });
     var w = P.PROGRAM[programWeek];
     var rows = w.days.map(function (d) {
-      return '<tr><td><strong>' + esc(d.day) + '</strong></td><td>' + esc(d.plan) + '</td><td>' + d.minutes + '</td></tr>';
+      return '<tr><td><span class="day-chip">' + esc(d.day) + '</span></td><td>' + esc(d.plan) + '</td><td><span class="min-chip">' + d.minutes + ' min</span></td></tr>';
     }).join('');
     $('program-days').innerHTML =
       '<h4>' + esc(w.week + ' · ' + w.title) + '</h4><p class="muted">' + esc(w.theme) + '</p>' +
-      '<table class="days"><tr><th>Day</th><th>The plan</th><th>Min</th></tr>' + rows + '</table>';
+      '<div class="program-days-wrap"><table class="days"><tr><th>Day</th><th>The plan</th><th>Min</th></tr>' + rows + '</table></div>';
   }
 
   /* ---------------- session log ---------------- */
@@ -655,6 +727,39 @@
   /* ---------------- drill library ---------------- */
   var familyFilter = 'all';
 
+  /* Family spot motifs: one small inline-SVG scene per drill family,
+     drawn on every library card — dink arcs for the soft game, a high
+     drop trajectory for the third shot, advancing chevrons for the
+     transition zone, speed lines for hands, target rings for serve &
+     return, a burst for power. Pure SVG, zero requests. */
+  function ballSvg(cx, cy, r) {
+    return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#cde053"/>' +
+      '<circle cx="' + (cx - r * 0.35) + '" cy="' + (cy - r * 0.35) + '" r="' + (r * 0.16) + '" fill="#0d1b2e" fill-opacity=".4"/>' +
+      '<circle cx="' + (cx + r * 0.35) + '" cy="' + (cy - r * 0.3) + '" r="' + (r * 0.16) + '" fill="#0d1b2e" fill-opacity=".4"/>' +
+      '<circle cx="' + cx + '" cy="' + (cy + r * 0.35) + '" r="' + (r * 0.16) + '" fill="#0d1b2e" fill-opacity=".4"/>';
+  }
+  function paddleSvg(x, y, rot, scale) {
+    return '<g transform="translate(' + x + ' ' + y + ') rotate(' + rot + ') scale(' + scale + ')">' +
+      '<rect x="-13" y="-20" width="26" height="34" rx="12" fill="#e63b2e"/>' +
+      '<rect x="-4.5" y="12" width="9" height="16" rx="4" fill="#0d1b2e"/></g>';
+  }
+  var FAMILY_ART = {
+    soft: '<svg viewBox="0 0 300 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><line x1="150" y1="6" x2="150" y2="58" stroke="#0d1b2e" stroke-opacity=".25" stroke-width="3"/><path d="M60 50 Q110 8 150 40" stroke="#9db32e" stroke-width="2.5" stroke-dasharray="4 5" fill="none"/><path d="M150 40 Q195 10 240 48" stroke="#9db32e" stroke-width="2.5" stroke-dasharray="4 5" fill="none"/>' + ballSvg(150, 40, 7) + paddleSvg(52, 40, -14, 0.9) + paddleSvg(248, 42, 14, 0.9) + '</svg>',
+    third: '<svg viewBox="0 0 300 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M34 56 Q150 -6 262 44" stroke="#38618f" stroke-width="2.5" stroke-dasharray="4 5" fill="none"/><rect x="216" y="46" width="72" height="12" rx="3" fill="#38618f" fill-opacity=".22"/><line x1="252" y1="4" x2="252" y2="60" stroke="#0d1b2e" stroke-opacity=".2" stroke-width="3"/>' + ballSvg(262, 44, 7) + ballSvg(120, 16, 5) + paddleSvg(30, 44, -10, 0.9) + '</svg>',
+    transition: '<svg viewBox="0 0 300 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#d98a2b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M52 20 l16 12 -16 12" opacity=".45"/><path d="M116 20 l16 12 -16 12" opacity=".7"/><path d="M180 20 l16 12 -16 12"/></g><path d="M28 56 h244" stroke="#0d1b2e" stroke-opacity=".18" stroke-width="3" stroke-dasharray="8 7"/>' + ballSvg(238, 30, 8) + paddleSvg(262, 34, 12, 0.85) + '</svg>',
+    hands: '<svg viewBox="0 0 300 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g stroke="#e63b2e" stroke-width="4" stroke-linecap="round" opacity=".65"><line x1="96" y1="18" x2="140" y2="18"/><line x1="88" y1="32" x2="140" y2="32"/><line x1="96" y1="46" x2="140" y2="46"/></g>' + ballSvg(168, 32, 9) + ballSvg(216, 20, 6) + ballSvg(228, 44, 6) + paddleSvg(262, 34, 16, 0.95) + '</svg>',
+    serve: '<svg viewBox="0 0 300 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#6a54b8"><circle cx="238" cy="34" r="20" stroke-opacity=".35" stroke-width="3"/><circle cx="238" cy="34" r="12" stroke-opacity=".6" stroke-width="3"/><circle cx="238" cy="34" r="4.5" fill="#6a54b8" stroke="none"/></g><path d="M52 50 Q140 2 224 28" stroke="#6a54b8" stroke-width="2.5" stroke-dasharray="4 5" fill="none"/>' + ballSvg(120, 22, 6) + paddleSvg(40, 38, -16, 0.9) + '</svg>',
+    power: '<svg viewBox="0 0 300 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g stroke="#e63b2e" stroke-width="4" stroke-linecap="round"><line x1="196" y1="10" x2="206" y2="22"/><line x1="228" y1="6" x2="230" y2="20"/><line x1="258" y1="12" x2="250" y2="24"/><line x1="188" y1="34" x2="202" y2="34"/><line x1="252" y1="46" x2="240" y2="38"/></g><g stroke="#e63b2e" stroke-width="4" stroke-linecap="round" opacity=".55"><line x1="86" y1="24" x2="128" y2="28"/><line x1="80" y1="38" x2="126" y2="38"/></g>' + ballSvg(222, 33, 11) + paddleSvg(52, 36, -18, 0.95) + '</svg>'
+  };
+  var FAMILY_ICON = {
+    soft: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15 Q12 5 20 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="9" r="2.4" fill="#cde053" stroke="currentColor" stroke-width="1.4"/></svg>',
+    third: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 Q12 2 21 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="21" cy="14" r="2.2" fill="#cde053" stroke="currentColor" stroke-width="1.3"/></svg>',
+    transition: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l5 5-5 5M11 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    hands: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h9M2 12h10M3 16h9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="17" cy="12" r="3.4" fill="#cde053" stroke="currentColor" stroke-width="1.5"/></svg>',
+    serve: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="15" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="10" r="2" fill="currentColor"/><path d="M3 20 Q8 8 12 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    power: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.2 6.2L21 9l-5 4.4L17.5 21 12 17.3 6.5 21 8 13.4 3 9l6.8-.8z" fill="#cde053" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>'
+  };
+
   function bestCardHtml(d, famName, badge) {
     var best = record.bests[d.id];
     var target = P.targetFor(d, currentTier());
@@ -666,6 +771,7 @@
     }
     return '<article class="drill-card' + (d.progression ? ' prog-card' : '') + '">' +
       '<span class="fam">' + esc(badge) + ' · ' + esc(famName) + '</span>' +
+      '<div class="drill-art art-' + d.family + '">' + (FAMILY_ART[d.family] || '') + '</div>' +
       '<h4>' + esc(d.name) + '</h4>' +
       '<p>' + esc(d.how) + '</p>' +
       '<p>Target (' + esc(P.tierById(currentTier()).name) + '): <span class="target">' + esc(target) + '</span>' +
@@ -692,7 +798,7 @@
     var html = '';
     P.FAMILIES.forEach(function (f) {
       if (familyFilter !== 'all' && familyFilter !== f.id) return;
-      html += '<h3 class="family-head">' + esc(f.name) + '</h3><p class="family-blurb">' + esc(f.blurb) + '</p>';
+      html += '<h3 class="family-head"><span class="family-ico">' + (FAMILY_ICON[f.id] || '') + '</span>' + esc(f.name) + '</h3><p class="family-blurb">' + esc(f.blurb) + '</p>';
       P.drillsInFamily(f.id).forEach(function (d) {
         html += bestCardHtml(d, f.name, 'Drill ' + d.id.slice(1));
       });
@@ -768,14 +874,28 @@
     $('match-list').innerHTML = record.matches.slice().reverse().map(function (m) {
       var r = P.matchResult(m.games);
       var scores = m.games.map(function (g) { return g.us + '–' + g.them; }).join(', ');
+      /* Per-game score bars: us (green) over them (red), widths against
+         the biggest game total in the match — the shape of the match at
+         a glance, with the exact scores kept as text. */
+      var gMax = Math.max.apply(null, m.games.map(function (g) { return Math.max(g.us, g.them, 1); }));
+      var bars = '<div class="game-bars">' + m.games.map(function (g, gi) {
+        return '<div class="game-bar"><span>Game ' + (gi + 1) + '</span>' +
+          '<span class="gb-track"><span class="gb-us" data-gpct="' + (g.us / gMax) * 100 + '"></span>' +
+          '<span class="gb-them" data-gpct="' + (g.them / gMax) * 100 + '"></span></span>' +
+          '<span class="gb-score">' + g.us + '–' + g.them + '</span></div>';
+      }).join('') + '</div>';
       return '<article class="entry"><div class="entry-head"><strong>' + esc(fmtDate(m.date)) + '</strong>' +
         (r ? '<span class="result-chip result-' + r + '">' + r + '</span>' : '') + '</div>' +
         '<p class="meta">' + esc([m.event, m.partner ? 'with ' + m.partner : '', m.opponents ? 'vs ' + m.opponents : '', m.oppRating ? 'opp. rating ' + m.oppRating : ''].filter(Boolean).join(' · ')) + '</p>' +
-        '<p>Games: ' + esc(scores) + '</p>' +
+        '<p>Games: ' + esc(scores) + '</p>' + bars +
         (m.ue !== null && m.ue !== undefined ? '<p class="meta">Unforced errors: ' + m.ue + ' (' + (Math.round((m.ue / m.games.length) * 10) / 10) + ' per game)</p>' : '') +
         (m.fix ? '<p><strong>The one fix:</strong> ' + esc(m.fix) + '</p>' : '') +
         '<button type="button" class="btn btn-danger-ghost btn-sm" data-del-match="' + esc(m.id) + '">Delete entry</button></article>';
     }).join('');
+    $('match-list').querySelectorAll('.gb-us, .gb-them').forEach(function (b) {
+      var pct = parseFloat(b.dataset.gpct);
+      if (isFinite(pct)) animateFill(b, pct);
+    });
     $('match-list').querySelectorAll('[data-del-match]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         if (!window.confirm('Delete this match entry?')) return;
@@ -824,17 +944,40 @@
       var measureHtml = '';
       if (s.measure) {
         var st = curM !== null && curM !== undefined ? P.measuredStatus(s, curM, currentTier()) : null;
+        var barVal = s.measure.bars[currentTier()];
+        /* Count-vs-bar meter: for lower-is-better measures (error
+           counts) a full bar means "at or beyond the ceiling", so the
+           fill is capped at the bar and turns green only when met. */
+        var mPct = st ? Math.min(100, (curM / barVal) * 100) : 0;
         measureHtml = '<span class="smeasure"><label>Measured: ' + esc(s.measure.prompt) +
           ' <input type="number" min="0" max="9999" step="any" inputmode="decimal" data-measured="' + esc(s.name) + '" value="' + (curM !== null && curM !== undefined ? curM : '') + '" aria-label="' + esc(s.name) + ' measured count"></label>' +
-          '<span class="muted">Bar: ' + s.measure.bars[currentTier()] + ' ' + esc(s.measure.unit) +
-          (st ? ' · <strong class="' + (st.met ? 'met' : 'short') + '">' + (st.met ? 'bar met' : 'short by ' + st.shortBy) + '</strong>' : '') +
-          '</span></span>';
+          '<span class="muted">Bar: ' + barVal + ' ' + esc(s.measure.unit) + '</span>' +
+          (st ? '<span class="mbar" aria-hidden="true"><span class="mbar-fill' + (st.met ? ' met' : '') + '" data-mpct="' + mPct + '"></span></span><strong class="' + (st.met ? 'met' : 'short') + '">' + (st.met ? 'bar met' : 'short by ' + st.shortBy) + '</strong>' : '') +
+          '</span>';
       }
-      html += '<div class="skill-row"><span class="sname">' + esc(s.name) + '</span>' +
+      var meterHtml = '<span class="seg-meter" data-meter-for="' + esc(s.name) + '" aria-hidden="true">' +
+        [1, 2, 3, 4, 5].map(function (n) { return '<i class="' + (cur !== null && cur !== undefined && n <= cur ? 'on' : '') + '"></i>'; }).join('') + '</span>';
+      html += '<div class="skill-row"><span class="sname">' + esc(s.name) + meterHtml + '</span>' +
         '<span class="sstd">' + esc(tier.anchor.charAt(0).toUpperCase() + tier.anchor.slice(1)) + ' looks like: ' + esc(P.standardFor(s, currentTier())) + measureHtml + '</span>' +
         '<select data-skill="' + esc(s.name) + '" aria-label="' + esc(s.name) + ' score">' + opts + '</select></div>';
     });
     $('skill-rows').innerHTML = html;
+    /* Measured-vs-bar fills animate in from 0 after paint. */
+    $('skill-rows').querySelectorAll('.mbar-fill').forEach(function (f) {
+      var pct = parseFloat(f.dataset.mpct);
+      if (isFinite(pct)) animateFill(f, pct);
+    });
+    /* Score selects light their segment meter live, before saving. */
+    $('skill-rows').querySelectorAll('[data-skill]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var meter = $('skill-rows').querySelector('[data-meter-for="' + CSS.escape(sel.dataset.skill) + '"]');
+        if (!meter) return;
+        var v = sel.value === '' ? 0 : +sel.value;
+        meter.querySelectorAll('i').forEach(function (seg, i) {
+          seg.classList.toggle('on', i < v);
+        });
+      });
+    });
   }
 
   $('a-tier').addEventListener('change', function () { setTier(this.value); });
@@ -850,7 +993,7 @@
       $('skill-suggest-list').innerHTML =
         '<p>Lowest right now: <strong>' + sum.lowest.map(function (x) { return esc(x.skill) + ' (' + x.score + ')'; }).join(', ') + '</strong>.</p>' +
         drills.map(function (d) {
-          return '<article class="drill-card"><h4>' + esc(d.name) + '</h4><p>' + esc(d.how) + '</p>' +
+          return '<article class="drill-card"><div class="drill-art art-' + d.family + '">' + (FAMILY_ART[d.family] || '') + '</div><h4>' + esc(d.name) + '</h4><p>' + esc(d.how) + '</p>' +
             '<p>Target: <span class="target">' + esc(d.target) + '</span></p></article>';
         }).join('');
     } else {

@@ -13,6 +13,46 @@
 </head>
 <body>
 <header class="app-header">
+  <!-- Layered hero scene: a pickleball court from above — service boxes,
+       kitchen band, centre line — with a seamed ball in flight and motion
+       lines. Pure inline SVG, zero requests, screen-only decoration. -->
+  <svg class="hero-scene" viewBox="0 0 900 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="hero-court" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#1b3a5f"/><stop offset=".55" stop-color="#12263f"/><stop offset="1" stop-color="#0a1728"/>
+      </linearGradient>
+      <radialGradient id="hero-glow" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#cde053" stop-opacity=".34"/><stop offset="1" stop-color="#cde053" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="900" height="260" fill="url(#hero-court)"/>
+    <g stroke="#eef2f6" stroke-opacity=".20" stroke-width="3" fill="none">
+      <rect x="120" y="18" width="660" height="224"/>
+      <line x1="450" y1="18" x2="450" y2="242"/>
+      <line x1="120" y1="86" x2="780" y2="86"/>
+      <line x1="120" y1="174" x2="780" y2="174"/>
+      <line x1="285" y1="86" x2="285" y2="174"/>
+      <line x1="615" y1="86" x2="615" y2="174"/>
+    </g>
+    <rect x="112" y="124" width="676" height="12" rx="6" fill="#e63b2e" fill-opacity=".55"/>
+    <ellipse cx="688" cy="66" rx="190" ry="120" fill="url(#hero-glow)"/>
+    <g class="hero-motion" stroke="#cde053" stroke-width="5" stroke-linecap="round" fill="none" opacity=".75">
+      <path d="M560 118 q34 -10 62 -4"/>
+      <path d="M548 92 q30 -12 56 -10"/>
+      <path d="M576 142 q26 -4 44 2"/>
+    </g>
+    <g class="hero-ball">
+      <circle cx="688" cy="66" r="34" fill="#cde053"/>
+      <path d="M662 44 a30 30 0 0 1 52 0 M660 66 a30 30 0 0 0 56 0 M668 92 a30 30 0 0 0 40 0" stroke="#0d1b2e" stroke-opacity=".38" stroke-width="3.5" fill="none"/>
+      <circle cx="676" cy="54" r="4.4" fill="#0d1b2e" fill-opacity=".5"/><circle cx="694" cy="48" r="4.4" fill="#0d1b2e" fill-opacity=".5"/>
+      <circle cx="706" cy="64" r="4.4" fill="#0d1b2e" fill-opacity=".5"/><circle cx="684" cy="76" r="4.4" fill="#0d1b2e" fill-opacity=".5"/>
+    </g>
+    <g class="hero-paddle" transform="rotate(24 168 196)">
+      <rect x="128" y="118" width="80" height="104" rx="34" fill="#e63b2e"/>
+      <rect x="128" y="118" width="80" height="104" rx="34" fill="none" stroke="#f2f0ea" stroke-opacity=".5" stroke-width="3"/>
+      <rect x="156" y="216" width="24" height="52" rx="10" fill="#f2f0ea"/>
+    </g>
+  </svg>
   <div class="brand">
     <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="6" width="19" height="25" rx="9" fill="#e63b2e"/><rect x="20.5" y="27" width="7" height="14" rx="3" fill="#f2f0ea" transform="rotate(24 24 34)"/><circle cx="35" cy="15" r="8" fill="#cde053"/><circle cx="32.6" cy="12.4" r="1.5" fill="#0d1b2e"/><circle cx="37.4" cy="12.4" r="1.5" fill="#0d1b2e"/><circle cx="35" cy="17.4" r="1.5" fill="#0d1b2e"/></svg>
     <div>
@@ -30,27 +70,43 @@
 <main id="main">
 
   <section id="dashboard" class="card">
-    <h2><span class="kicker">Where you stand</span>Dashboard</h2>
+    <h2><span class="kicker"><span class="sec-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 16l4.2-5.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16" r="1.7" fill="currentColor"/><path d="M3 19h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>Where you stand</span>Dashboard</h2>
     <div id="dash-empty" class="empty-state">
+      <svg class="empty-art" viewBox="0 0 320 120" aria-hidden="true" focusable="false">
+        <rect x="14" y="14" width="292" height="92" rx="8" fill="none" stroke="#dce3ea" stroke-width="2.5"/>
+        <line x1="160" y1="14" x2="160" y2="106" stroke="#dce3ea" stroke-width="2.5"/>
+        <rect x="14" y="44" width="292" height="32" fill="#cde053" fill-opacity=".16"/>
+        <line x1="14" y1="44" x2="306" y2="44" stroke="#dce3ea" stroke-width="2"/><line x1="14" y1="76" x2="306" y2="76" stroke="#dce3ea" stroke-width="2"/>
+        <rect x="10" y="56" width="300" height="7" rx="3.5" fill="#e63b2e" fill-opacity=".65"/>
+        <path d="M52 96 Q150 26 236 62" stroke="#9db32e" stroke-width="2.5" stroke-dasharray="5 6" fill="none"/>
+        <circle cx="248" cy="66" r="11" fill="#cde053"/><circle cx="244" cy="62" r="1.9" fill="#0d1b2e" fill-opacity=".45"/><circle cx="252" cy="62" r="1.9" fill="#0d1b2e" fill-opacity=".45"/><circle cx="248" cy="70" r="1.9" fill="#0d1b2e" fill-opacity=".45"/>
+        <g transform="rotate(18 66 84)"><rect x="48" y="58" width="30" height="40" rx="13" fill="#e63b2e"/><rect x="59" y="94" width="9" height="18" rx="4" fill="#5c6b7a"/></g>
+      </svg>
       <p><strong>Nothing here yet.</strong> Load the sample data at the bottom of this page to see the planner working, or jump straight in: plan a session, log one you already played, or rate your skills.</p>
     </div>
     <div id="dash-body" hidden>
       <div class="stat-grid">
-        <div><dt>Sessions logged</dt><dd id="dash-sessions" class="big-num">0</dd></div>
-        <div><dt>Practice minutes</dt><dd id="dash-minutes" class="big-num">0</dd></div>
-        <div><dt>Minutes this week</dt><dd id="dash-week" class="big-num">0</dd></div>
-        <div><dt>Matches</dt><dd id="dash-matches" class="big-num">—</dd></div>
-        <div><dt>Skill average</dt><dd id="dash-skill" class="big-num">—</dd></div>
-        <div><dt>Weakest skill</dt><dd id="dash-weak" class="accent-num">—</dd></div>
+        <div class="stat-card"><dt><span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z M5 9h14 M9 4v16" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>Sessions logged</dt><dd id="dash-sessions" class="big-num">0</dd></div>
+        <div class="stat-card"><dt><span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l3 2M9 3h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>Practice minutes</dt><dd id="dash-minutes" class="big-num">0</dd></div>
+        <div class="stat-card"><dt><span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-8M22 19H2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>Minutes this week</dt><dd id="dash-week" class="big-num">0</dd><div class="meter" aria-hidden="true"><div id="dash-week-bar" class="meter-fill"></div></div><p class="meter-note" id="dash-week-note"></p></div>
+        <div class="stat-card"><dt><span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v3M8 20h8M10 17h4v3h-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>Matches</dt><dd id="dash-matches" class="big-num">—</dd></div>
+        <div class="stat-card stat-gauge"><dt>Skill average</dt>
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 72 72" aria-hidden="true"><circle class="ring-bg" cx="36" cy="36" r="30"/><circle id="dash-ring-fg" class="ring-fg" cx="36" cy="36" r="30"/></svg>
+            <dd id="dash-skill" class="ring-num">—</dd>
+          </div>
+          <p class="meter-note">of 5.0 across 16 skills</p>
+        </div>
+        <div class="stat-card stat-leak"><dt><span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg></span>Weakest skill — your leak</dt><dd id="dash-weak" class="accent-num">—</dd><div class="meter meter-red" aria-hidden="true"><div id="dash-weak-bar" class="meter-fill"></div></div></div>
       </div>
-      <p id="dash-family" class="muted"></p>
-      <p id="dash-next" class="muted"></p>
+      <p id="dash-family" class="dash-note"></p>
+      <p id="dash-next" class="dash-note"></p>
       <p id="dash-backup-line" class="backup-line"></p>
     </div>
   </section>
 
   <section id="trends" class="card">
-    <h2><span class="kicker">The trajectory</span>Trends</h2>
+    <h2><span class="kicker"><span class="sec-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4v15h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 15l4.5-5.5 3.5 3L19 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="6" r="1.8" fill="#cde053"/></svg></span>The trajectory</span>Trends</h2>
     <p class="muted">Your game as pictures, drawn from your own assessments, session log, and match log. Nothing here is estimated — a chart appears when there is enough real data to draw it honestly.</p>
     <h3>Skill average over time</h3>
     <div id="trend-skill"></div>
@@ -67,7 +123,7 @@
   </section>
 
   <section id="planner" class="card">
-    <h2><span class="kicker">Before you play</span>Session Planner</h2>
+    <h2><span class="kicker"><span class="sec-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 11h16M8.5 3.5V7M15.5 3.5V7M9 16.5l2.2 2.2L15.5 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Before you play</span>Session Planner</h2>
     <div class="plan-bar">
       <label>Saved plans
         <select id="p-plan-select" aria-label="Choose a saved plan"></select>
@@ -110,7 +166,7 @@
   </section>
 
   <section id="log" class="card">
-    <h2><span class="kicker">After you play</span>Session Log</h2>
+    <h2><span class="kicker"><span class="sec-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 4.5a2.5 2.5 0 0 1 5 0M9 11h6M9 15h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>After you play</span>Session Log</h2>
     <p id="log-summary" class="muted"></p>
     <div id="session-list"></div>
     <form id="log-form" class="subform">
@@ -134,14 +190,14 @@
   </section>
 
   <section id="library" class="card">
-    <h2><span class="kicker">The library</span>36 Drills, Six Families</h2>
+    <h2><span class="kicker"><span class="sec-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="11" height="14" rx="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 16.5 9.8 21h3.4L12.5 16.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="18.6" cy="6.4" r="2.6" fill="#cde053"/></svg></span>The library</span>36 Drills, Six Families</h2>
     <p class="muted">The 24 base drills plus the 12 Pro progressions — full drills in their own right, with their own My Best and a place in your session plans. Every drill has a target, and targets re-bar to your standards tier. Beat the number, enter the new count in <strong>My best</strong>, and the dated history proves it happened. A drill is done when you can do it tired.</p>
     <div class="seg-row" id="family-filter" role="group" aria-label="Filter drills by family"></div>
     <div id="drill-list"></div>
   </section>
 
   <section id="matches" class="card">
-    <h2><span class="kicker">Real games</span>Match Log</h2>
+    <h2><span class="kicker"><span class="sec-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6.5H4.2A2.8 2.8 0 0 0 7 10M17 6.5h2.8A2.8 2.8 0 0 1 17 10M12 14v2.5M8.5 20h7M10 16.5h4V20h-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>Real games</span>Match Log</h2>
     <p id="match-summary" class="muted"></p>
     <div id="match-list"></div>
     <form id="match-form" class="subform">
@@ -166,7 +222,7 @@
   </section>
 
   <section id="skills" class="card">
-    <h2><span class="kicker">Know your game</span>16-Skill Self-Assessment</h2>
+    <h2><span class="kicker"><span class="sec-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.5" fill="#e63b2e"/></svg></span>Know your game</span>16-Skill Self-Assessment</h2>
     <p class="muted">Rate each skill 1–5 against the standard: 1 = still learning it, 3 = reliable in club play, 5 = a genuine weapon. Rate the last month of play, not your best day. Your three lowest scores choose your next drill block. And where the bar is written as a count, <strong>enter the count</strong> in the Measured field — the app checks it against the bar, so the assessment measures what the standard actually says.</p>
     <label class="tier-pick">Standards tier
       <select id="a-tier"></select>
@@ -185,7 +241,7 @@
   </section>
 
   <section id="goals" class="card">
-    <h2><span class="kicker">The climb</span>Goals</h2>
+    <h2><span class="kicker"><span class="sec-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 21V4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 5c3.5-2.2 6.5 1.8 11 .2v7.3c-4.5 1.6-7.5-2.4-11-.2" fill="#cde053" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>The climb</span>Goals</h2>
     <div id="goal-list"></div>
     <form id="goal-form" class="subform">
       <h3>Add a goal</h3>
@@ -199,7 +255,7 @@
   </section>
 
   <section id="profile" class="card">
-    <h2><span class="kicker">The player</span>Player Profile</h2>
+    <h2><span class="kicker"><span class="sec-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 20c1.4-3.4 4-5 7-5s5.6 1.6 7 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>The player</span>Player Profile</h2>
     <form id="profile-form">
       <div class="grid2">
         <label>Name <input id="pr-name" type="text" autocomplete="off"></label>
@@ -236,7 +292,7 @@
   </section>
 
   <section id="backup" class="card">
-    <h2><span class="kicker">Your data, your device</span>Backup &amp; Reset</h2>
+    <h2><span class="kicker"><span class="sec-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 2.6v5.6c0 4.6-3 8-7 9.8-4-1.8-7-5.2-7-9.8V5.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 11.8l2.2 2.2 4-4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Your data, your device</span>Backup &amp; Reset</h2>
     <div id="backup-panel">
       <h3 id="backup-status-title">No backup yet</h3>
       <p id="backup-status-text" class="muted"></p>
