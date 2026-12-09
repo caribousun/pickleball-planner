@@ -62,24 +62,74 @@
   function familyById(id) { return FAMILY_BY_ID[id] || null; }
   function drillsInFamily(famId) { return DRILLS.filter(function (d) { return d.family === famId; }); }
 
-  /* ---------------- content: 16-skill self-assessment ---------------- */
+  /* ---------------- content: Pro progressions ----------------
+     Advanced variations of the base families, two per family. Shown
+     in the library when the player's tier is Pro (see TIERS below):
+     harder feeds, tighter targets, and scoring that punishes the
+     mistakes 4.0+ opponents punish. */
+  var PROGRESSIONS = [
+    // The soft game
+    { family: 'soft', name: 'Figure-eight dinks', how: 'One player dinks straight-on, the other cross-court, so the ball traces a figure eight and one of you is always moving it corner to corner. Any ball that pops up high enough to attack restarts the count.', target: '3 minutes, 2 pop-ups max' },
+    { family: 'soft', name: 'Dink rally, speed-up trigger', how: 'Rally dinks while your partner speeds up roughly one ball in five without warning. Block the soft ones back into the kitchen; counter only the ones that sit above the net. Switch roles every 20 balls.', target: '8 of 10 speed-ups handled' },
+    // The third shot
+    { family: 'third', name: 'Drop against the stack', how: 'Both opponents wait at the kitchen line and the middle player poaches anything central. Your drop has to land in the kitchen, wide of the poacher, against a team that is already set. Ten balls, then rotate.', target: '7 of 10 in, wide of the poacher' },
+    { family: 'third', name: 'Shake-and-bake', how: 'Drive the third ball low at the returner while your partner crashes the middle for the fifth. The drive is not the winner; it buys the pop-up. Score the pair of shots, not the drive alone.', target: 'Win 6 of 10 by shot five' },
+    // The transition zone
+    { family: 'transition', name: 'Reset off the full-pace drive', how: 'Partner at the kitchen drives at your feet at full match pace while you stand mid-court. Reset into the kitchen and advance behind every clean one until you reach the line. No soft feeds at this tier.', target: '8 of 10 reset, reach the line' },
+    { family: 'transition', name: 'Reset ladder: levels 4 and 5', how: 'The reset ladder (drill 12) extended: level 4 is full-pace drives, level 5 is drives aimed at the body and the chicken wing. Count the highest level you clear three balls in a row. Note it in My Best.', target: 'Clear level 5' },
+    // Hands at the kitchen
+    { family: 'hands', name: 'Hands battle to 11', how: 'Volley-to-volley game at the kitchen line: no bounces, no swings, win by two. A swing or a pop-up loses the rally on the spot. This is tournament hands speed, scored like a match.', target: 'Win a game to 11, no swings' },
+    { family: 'hands', name: 'Counter the body shot', how: 'Partner speeds the ball up at your hip and chicken wing — the shots 4.0 players actually hit. Counter cross-court at their feet. Blocking is allowed; popping it up is a lost rep. Thirty feeds.', target: '7 of 10 counters in' },
+    // Serve & return
+    { family: 'serve', name: 'Serve the called corner', how: 'Call the corner and the depth out loud before every serve: backhand corner, deep. Twenty serves, scored only when the ball matches the call. Placement you can announce is placement you own.', target: '14 of 20 match the call' },
+    { family: 'serve', name: 'Return under pressure', how: 'Partner serves their best serve, and their partner drives the third ball at you as you come in. Your return has one job: deep and high enough that the drive cannot be hit at your feet. Ten returns, then swap.', target: '8 of 10 returns unattackable' },
+    // Power & finishing
+    { family: 'power', name: 'Speed-up, then finish the exchange', how: 'Dink rally; when you speed one up, play the exchange out against a partner who counters everything. The speed-up starts the fight — the next two balls decide whether it was a good idea.', target: 'Win 6 of 10 exchanges' },
+    { family: 'power', name: 'Overhead on the move', how: 'Start at the kitchen line; partner lobs over you. Retreat with crossover steps, track the ball with your free hand, and finish cross-court while still moving. Footwork at full stretch, not from a standstill.', target: '8 of 10 in, cross-court' }
+  ];
+
+  function progressionsInFamily(famId) { return PROGRESSIONS.filter(function (p) { return p.family === famId; }); }
+
+  /* ---------------- content: 16-skill self-assessment ----------------
+     Every skill carries three bars, one per tier: `dev` (Developing),
+     `standard` (Competitive — the club-play bar the printed planner
+     teaches), and `pro` (the 4.0–5.0 tournament bar: consistency
+     counts, unforced-error ceilings, shot-quality criteria). The
+     assessment shows the bar for the player's chosen tier. */
+  var TIERS = [
+    { id: 'developing', name: 'Developing', anchor: 'the Developing bar', blurb: 'Building the basics (roughly 2.5–3.0). Standards are about getting the shot in and grooving the habit.' },
+    { id: 'competitive', name: 'Competitive', anchor: 'a 3', blurb: 'Club and league play (roughly 3.0–4.0). Standards are the reliable-in-play bars from the printed planner.' },
+    { id: 'pro', name: 'Pro', anchor: 'the Pro bar (4.0–5.0)', blurb: 'Tournament play at 4.0–5.0. Standards add consistency counts, unforced-error ceilings, and the Pro drill progressions.' }
+  ];
+  var TIER_BY_ID = {};
+  TIERS.forEach(function (t) { TIER_BY_ID[t.id] = t; });
+
+  function tierById(id) { return TIER_BY_ID[id] || null; }
+  function normalizeTier(x) { return TIER_BY_ID[x] ? x : 'competitive'; }
+  function standardFor(skill, tierId) {
+    if (!skill) return '';
+    if (tierId === 'developing') return skill.dev;
+    if (tierId === 'pro') return skill.pro;
+    return skill.standard;
+  }
+
   var SKILLS = [
-    { name: 'Serve', standard: 'Deep, placed, and in: 8 of 10 land in the back third', drills: ['d17', 'd18'] },
-    { name: 'Return of serve', standard: 'Deep to the middle or a backhand; moving in behind it', drills: ['d19', 'd20'] },
-    { name: 'Forehand drive', standard: 'Topspin, controlled, aimed at feet or an open lane', drills: ['d21', 'd8'] },
-    { name: 'Backhand drive', standard: 'One or two hands, reliable cross-court under pressure', drills: ['d21', 'd14'] },
-    { name: 'Dinks', standard: 'Patient, low, cross-court; rallies 20 calmly', drills: ['d1', 'd2', 'd3'] },
-    { name: 'Third-shot drop', standard: 'Lands soft in the kitchen from anywhere, most times', drills: ['d5', 'd6', 'd8'] },
-    { name: 'Third-shot drive', standard: 'Low and dipping at the returner\u2019s feet', drills: ['d7', 'd8', 'd21'] },
-    { name: 'Transition resets', standard: 'Blocks mid-court balls soft into the kitchen', drills: ['d9', 'd12', 'd10'] },
-    { name: 'Volleys', standard: 'Punch volleys placed, not swatted; hands stay out front', drills: ['d13', 'd14'] },
-    { name: 'Blocks & counters', standard: 'Blocks the speed-up, counters the loose one', drills: ['d15', 'd16', 'd4'] },
-    { name: 'Speed-ups & put-aways', standard: 'Attacks balls above the net and finishes them', drills: ['d22', 'd23'] },
-    { name: 'Overheads & lobs', standard: 'Overheads put away; lobs used as a reset tool', drills: ['d24'] },
-    { name: 'Footwork & split-step', standard: 'Split-steps on every opponent contact', drills: ['d10', 'd6', 'd24'] },
-    { name: 'Court positioning', standard: 'Moves as one with partner; middle never donated', drills: ['d11', 'd10'] },
-    { name: 'Shot selection', standard: 'Green attacked, yellow waited on, red reset', drills: ['d7', 'd23'] },
-    { name: 'Mental game', standard: 'Reset routine between points; calm at 9-9', drills: ['d2', 'd1'] }
+    { name: 'Serve', dev: 'In and toward the back half: 7 of 10 land in, most of them deep', standard: 'Deep, placed, and in: 8 of 10 land in the back third', pro: '9 of 10 land in the back third with varied, announced placement; fewer than 1 attackable serve per game', drills: ['d17', 'd18'] },
+    { name: 'Return of serve', dev: 'High and deep enough to walk in behind it, most times', standard: 'Deep to the middle or a backhand; moving in behind it', pro: '9 of 10 deep and neutralizing against pace; the return sets up the kitchen line instead of donating it', drills: ['d19', 'd20'] },
+    { name: 'Forehand drive', dev: 'In play and roughly aimed at an open lane; more in than out', standard: 'Topspin, controlled, aimed at feet or an open lane', pro: 'Topspin drive dips at the feet at full pace; unforced errors under 1 in 10, aimed at the backhand hip', drills: ['d21', 'd8'] },
+    { name: 'Backhand drive', dev: 'Gets it back cross-court without popping it up, most times', standard: 'One or two hands, reliable cross-court under pressure', pro: 'Holds up under pace from either wing style: 8 of 10 cross-court at the feet, no pop-ups across a full match', drills: ['d21', 'd14'] },
+    { name: 'Dinks', dev: 'Rallies 10 calm dinks in a row without rushing or reaching', standard: 'Patient, low, cross-court; rallies 20 calmly', pro: 'Rallies 50+ without a pop-up; moves the ball to the backhand corner and waits out the speed-up', drills: ['d1', 'd2', 'd3'] },
+    { name: 'Third-shot drop', dev: 'Drops from mid-court land in the kitchen half the time, and climbing', standard: 'Lands soft in the kitchen from anywhere, most times', pro: '8 of 10 from the baseline land in the kitchen against a set return team; the misses miss long, never into the net', drills: ['d5', 'd6', 'd8'] },
+    { name: 'Third-shot drive', dev: 'Low over the net and in play, 7 of 10, aimed at the returner', standard: 'Low and dipping at the returner\u2019s feet', pro: 'Dips below the tape at the returner\u2019s feet 8 of 10; sets up a shake-and-bake or an easy fifth ball', drills: ['d7', 'd8', 'd21'] },
+    { name: 'Transition resets', dev: 'Blocks a medium feed soft into the kitchen sometimes, and steps in after it', standard: 'Blocks mid-court balls soft into the kitchen', pro: 'Resets full-pace drives 8 of 10 into the kitchen while advancing; no free points donated in the middle', drills: ['d9', 'd12', 'd10'] },
+    { name: 'Volleys', dev: 'Punch volleys land in play; paddle stays out front, no wind-up', standard: 'Punch volleys placed, not swatted; hands stay out front', pro: 'Punch volleys stay below the tape and at the feet; full-speed hands battles without a swing, 9 of 10 exchanges controlled', drills: ['d13', 'd14'] },
+    { name: 'Blocks & counters', dev: 'Blocks a gentle speed-up back into the kitchen about half the time', standard: 'Blocks the speed-up, counters the loose one', pro: 'Blocks 4.0-pace speed-ups soft 8 of 10; counters at the feet with pace — the counter ends the hands battle', drills: ['d15', 'd16', 'd4'] },
+    { name: 'Speed-ups & put-aways', dev: 'Recognizes a ball sitting above the net and takes a swing at it', standard: 'Attacks balls above the net and finishes them', pro: 'Attacks only balls above the tape and finishes 9 of 10; zero attacks launched from below the net in a match', drills: ['d22', 'd23'] },
+    { name: 'Overheads & lobs', dev: 'Gets a paddle on lobs and puts some away; lobs go up when in trouble', standard: 'Overheads put away; lobs used as a reset tool', pro: 'Overheads finished to a corner 9 of 10, including on the move; the defensive lob lands deep 8 of 10 and resets the point', drills: ['d24'] },
+    { name: 'Footwork & split-step', dev: 'Split-steps when reminded; remembers to move in after the return', standard: 'Split-steps on every opponent contact', pro: 'Split-steps on every opponent contact for a full match; never caught flat-footed in transition — recovery is automatic', drills: ['d10', 'd6', 'd24'] },
+    { name: 'Court positioning', dev: 'Reaches the kitchen line with a partner; the middle is covered most of the time', standard: 'Moves as one with partner; middle never donated', pro: 'Shades the middle and the partner\u2019s backhand correctly; stacking and switching are called, clean, and rehearsed', drills: ['d11', 'd10'] },
+    { name: 'Shot selection', dev: 'Resets the low balls more often than attacking them', standard: 'Green attacked, yellow waited on, red reset', pro: 'Attacks green balls only for a full match: unforced errors under 5 per game, and no hero shots at 9-9', drills: ['d7', 'd23'] },
+    { name: 'Mental game', dev: 'Shakes off an error within a point or two and gets back to the plan', standard: 'Reset routine between points; calm at 9-9', pro: 'Same routine at 0-0 and at 10-10; the point after an error is played clean — no error hangover, ever', drills: ['d2', 'd1'] }
   ];
   var SKILL_BY_NAME = {};
   SKILLS.forEach(function (s) { SKILL_BY_NAME[s.name] = s; });
@@ -278,11 +328,82 @@
       .replace(/'/g, '&#39;');
   }
 
+  /* ---------------- trends ----------------
+     Series builders for the Trends view. All return points sorted
+     oldest first, with honest date labels; the view layer decides
+     what "not enough data yet" looks like. */
+  function isISODate(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s); }
+  function dateKey(d) {
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function mondayKeyOf(dateISO) {
+    var d = new Date(dateISO + 'T12:00:00');
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return dateKey(d);
+  }
+
+  /* [{date, average}] — one point per assessment with a real average. */
+  function skillTrend(assessments) {
+    if (!Array.isArray(assessments)) return [];
+    var out = [];
+    assessments.forEach(function (a) {
+      if (!a || !isISODate(a.date)) return;
+      var avg = assessmentSummary(a.scores).average;
+      if (avg !== null) out.push({ date: a.date, average: avg });
+    });
+    out.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    return out;
+  }
+
+  /* [{weekStart, minutes}] — consecutive Mon–Sun weeks from the first
+     logged session's week through the later of the last session's
+     week and the week containing throughISO. Zero weeks in between
+     are real data points and are kept. */
+  function weeklyMinutesTrend(sessions, throughISO) {
+    if (!Array.isArray(sessions)) return [];
+    var dated = sessions.filter(function (s) { return s && isISODate(s.date); });
+    if (!dated.length) return [];
+    var start = mondayKeyOf(dated.reduce(function (m, s) { return s.date < m ? s.date : m; }, dated[0].date));
+    var end = mondayKeyOf(dated.reduce(function (m, s) { return s.date > m ? s.date : m; }, dated[0].date));
+    if (isISODate(throughISO)) {
+      var t = mondayKeyOf(throughISO);
+      if (t > end) end = t;
+    }
+    var out = [];
+    var d = new Date(start + 'T12:00:00');
+    while (dateKey(d) <= end) {
+      var wk = dateKey(d);
+      out.push({ weekStart: wk, minutes: weekMinutes(dated, wk) });
+      d.setDate(d.getDate() + 7);
+    }
+    return out;
+  }
+
+  /* [{date, pointsFor, pointsAgainst}] — one point per decided match. */
+  function matchPointsTrend(matches) {
+    if (!Array.isArray(matches)) return [];
+    var out = [];
+    matches.forEach(function (m) {
+      if (!m || !isISODate(m.date)) return;
+      if (!matchResult(m.games)) return;
+      var pf = 0, pa = 0;
+      (m.games || []).forEach(function (g) {
+        if (!g) return;
+        var us = +g.us, them = +g.them;
+        if (isFinite(us)) pf += us;
+        if (isFinite(them)) pa += them;
+      });
+      out.push({ date: m.date, pointsFor: pf, pointsAgainst: pa });
+    });
+    out.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    return out;
+  }
+
   /* ---------------- record shape / backup hardening ---------------- */
   function blankRecord() {
     return {
       version: 1,
-      profile: { name: '', hand: 'right', homeCourt: '', rating: '', paddle: '', style: '', why: '' },
+      profile: { name: '', hand: 'right', homeCourt: '', rating: '', paddle: '', style: '', why: '', tier: 'competitive' },
       bests: {},
       planned: null,
       sessions: [],
@@ -334,6 +455,7 @@
       out.profile.paddle = str(r.profile.paddle, 80);
       out.profile.style = str(r.profile.style, 60);
       out.profile.why = str(r.profile.why, 500);
+      out.profile.tier = normalizeTier(r.profile.tier);
     }
     if (isPlainObject(r.bests)) {
       Object.keys(r.bests).forEach(function (id) {
@@ -502,7 +624,12 @@
     ];
     var scores = {};
     SKILLS.forEach(function (s, i) { scores[s.name] = [3, 3, 3, 2, 4, 2, 3, 2, 3, 3, 2, 3, 3, 3, 3, 4][i]; });
-    rec.assessments = [{ id: 'sample-a1', date: shift(-12), scores: scores, note: 'Sample season-start assessment.' }];
+    var earlyScores = {};
+    SKILLS.forEach(function (s, i) { earlyScores[s.name] = [2, 3, 2, 2, 4, 2, 2, 2, 2, 3, 2, 2, 3, 2, 3, 3][i]; });
+    rec.assessments = [
+      { id: 'sample-a0', date: shift(-40), scores: earlyScores, note: 'Sample early-season assessment — the starting line for the trend.' },
+      { id: 'sample-a1', date: shift(-12), scores: scores, note: 'Sample season-start assessment.' }
+    ];
     rec.goals = [
       { id: 'sample-g1', text: 'Third-shot drop lands in the kitchen 7 of 10', target: 'Drill 5 target', by: shift(30), done: false },
       { id: 'sample-g2', text: 'Play three sessions a week for a month', target: '12 sessions logged', by: shift(21), done: false },
@@ -521,12 +648,18 @@
     BACKUP_VERSION: BACKUP_VERSION,
     FAMILIES: FAMILIES,
     DRILLS: DRILLS,
+    PROGRESSIONS: PROGRESSIONS,
     SKILLS: SKILLS,
+    TIERS: TIERS,
     WARMUPS: WARMUPS,
     PROGRAM: PROGRAM,
     drillById: drillById,
     familyById: familyById,
     drillsInFamily: drillsInFamily,
+    progressionsInFamily: progressionsInFamily,
+    tierById: tierById,
+    normalizeTier: normalizeTier,
+    standardFor: standardFor,
     coerceMinutes: coerceMinutes,
     sessionMinutes: sessionMinutes,
     validateBlocks: validateBlocks,
@@ -537,6 +670,9 @@
     assessmentDelta: assessmentDelta,
     matchResult: matchResult,
     matchStats: matchStats,
+    skillTrend: skillTrend,
+    weeklyMinutesTrend: weeklyMinutesTrend,
+    matchPointsTrend: matchPointsTrend,
     escapeHtml: escapeHtml,
     blankRecord: blankRecord,
     validateRecordShape: validateRecordShape,

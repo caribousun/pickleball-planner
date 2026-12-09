@@ -24,7 +24,7 @@
 </header>
 
 <nav class="jump" aria-label="Sections">
-  <a href="#dashboard">Dashboard</a><a href="#planner">Plan</a><a href="#log">Log</a><a href="#library">Drills</a><a href="#matches">Matches</a><a href="#skills">Skills</a><a href="#goals">Goals</a><a href="#profile">Profile</a><a href="#backup">Backup</a>
+  <a href="#dashboard">Dashboard</a><a href="#trends">Trends</a><a href="#planner">Plan</a><a href="#log">Log</a><a href="#library">Drills</a><a href="#matches">Matches</a><a href="#skills">Skills</a><a href="#goals">Goals</a><a href="#profile">Profile</a><a href="#backup">Backup</a>
 </nav>
 
 <main id="main">
@@ -47,6 +47,17 @@
       <p id="dash-next" class="muted"></p>
       <p id="dash-backup-line" class="backup-line"></p>
     </div>
+  </section>
+
+  <section id="trends" class="card">
+    <h2><span class="kicker">The trajectory</span>Trends</h2>
+    <p class="muted">Your game as pictures, drawn from your own assessments, session log, and match log. Nothing here is estimated — a chart appears when there is enough real data to draw it honestly.</p>
+    <h3>Skill average over time</h3>
+    <div id="trend-skill"></div>
+    <h3>Practice minutes per week</h3>
+    <div id="trend-minutes"></div>
+    <h3>Match points, for and against</h3>
+    <div id="trend-matches"></div>
   </section>
 
   <section id="planner" class="card">
@@ -134,6 +145,10 @@
   <section id="skills" class="card">
     <h2><span class="kicker">Know your game</span>16-Skill Self-Assessment</h2>
     <p class="muted">Rate each skill 1–5 against the standard: 1 = still learning it, 3 = reliable in club play, 5 = a genuine weapon. Rate the last month of play, not your best day. Your three lowest scores choose your next drill block.</p>
+    <label class="tier-pick">Standards tier
+      <select id="a-tier"></select>
+    </label>
+    <p class="muted" id="a-tier-blurb"></p>
     <form id="skill-form">
       <div id="skill-rows"></div>
       <label>Note <input id="a-note" type="text" placeholder="e.g. Season start" autocomplete="off"></label>
@@ -177,6 +192,10 @@
         <label>Paddle <input id="pr-paddle" type="text" autocomplete="off"></label>
         <label>Play style <input id="pr-style" type="text" autocomplete="off"></label>
       </div>
+      <label>Standards tier
+        <select id="pr-tier"></select>
+      </label>
+      <p class="muted" id="pr-tier-blurb"></p>
       <label>Why I play, and why I want to improve <textarea id="pr-why" rows="3"></textarea></label>
       <p class="muted">Write it plainly. On the mornings practice feels optional, this paragraph is the coach.</p>
       <button type="submit" class="btn btn-primary">Save profile</button>

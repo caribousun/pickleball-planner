@@ -7,7 +7,7 @@
    ever consults this app's own cache, never the origin-wide cache
    storage. */
 const CACHE_PREFIX = 'pickleball-planner-';
-const CACHE = 'pickleball-planner-v1';
+const CACHE = 'pickleball-planner-v2';
 const SHELL = [
   './',
   './index.html',

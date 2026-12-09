@@ -160,6 +160,16 @@ table.days th { color: var(--ink-soft); font-size: .78rem; text-transform: upper
 .goal-row .gtext.done { text-decoration: line-through; color: var(--ink-soft); }
 .goal-row .grow { flex: 1; }
 .subform { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 4px; }
+/* Trends: inline SVG charts, drawn from the player's own data. */
+.chart { display: block; width: 100%; height: auto; margin: 4px 0 6px; }
+.chart-grid { stroke: var(--line); stroke-width: 1; }
+.chart-axis { font-size: 9.5px; fill: var(--ink-soft); }
+.chart-val { font-size: 10.5px; font-weight: 700; fill: var(--navy-deep); }
+.trend-empty { margin: 4px 0 10px; font-size: .92rem; }
+/* Pro progressions ride the drill-card look with a ball-green edge. */
+.prog-head { margin: 16px 0 2px; color: var(--navy-deep); }
+.prog-card { border-left: 5px solid var(--ball-dark); background: #fbfdf3; }
+.tier-pick { max-width: 320px; }
 .toast {
   position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
   background: var(--navy-deep); color: #fff; padding: 11px 20px; border-radius: 12px;

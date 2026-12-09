@@ -56,6 +56,32 @@
       record.planned !== null || record.profile.name !== '';
   }
 
+  /* ---------------- tiers ---------------- */
+  function currentTier() { return P.normalizeTier(record.profile && record.profile.tier); }
+
+  var tierOptionsHtml = P.TIERS.map(function (t) {
+    return '<option value="' + t.id + '">' + esc(t.name) + '</option>';
+  }).join('');
+
+  function syncTierUI() {
+    var tier = currentTier();
+    var t = P.tierById(tier);
+    ['pr-tier', 'a-tier'].forEach(function (id) {
+      var sel = $(id);
+      if (sel) sel.value = tier;
+    });
+    ['pr-tier-blurb', 'a-tier-blurb'].forEach(function (id) {
+      var el = $(id);
+      if (el && t) el.textContent = t.blurb;
+    });
+  }
+
+  function setTier(tierId) {
+    record.profile.tier = P.normalizeTier(tierId);
+    save(); render();
+    toast('Standards tier set to ' + P.tierById(record.profile.tier).name + '.');
+  }
+
   /* ---------------- drill block editor (shared) ---------------- */
   var drillOptionsHtml = (function () {
     var html = '';
@@ -163,6 +189,103 @@
     el.textContent = record.lastBackupAt
       ? 'Last backup: ' + fmtDate(record.lastBackupAt.slice(0, 10)) + '.'
       : 'No backup yet — your planner lives only in this browser.';
+  }
+
+  /* ---------------- trends ----------------
+     Inline SVG charts built from planner.js series. Axes are honest:
+     the skill line is pinned to the real 1–5 scale, bars start at 0,
+     and every point/bar is labelled with its value. */
+  function shortDate(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return iso || '';
+    var names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var p = iso.split('-');
+    return names[+p[1] - 1] + ' ' + (+p[2]);
+  }
+
+  function lineChartSVG(points, yMin, yMax, color) {
+    var W = 340, H = 190, L = 30, R = 10, T = 14, B = 26;
+    var iw = W - L - R, ih = H - T - B;
+    function X(i) { return L + (points.length === 1 ? iw / 2 : (i / (points.length - 1)) * iw); }
+    function Y(v) { return T + (1 - (v - yMin) / (yMax - yMin)) * ih; }
+    var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Line chart">';
+    for (var gv = yMin; gv <= yMax; gv += 1) {
+      s += '<line x1="' + L + '" y1="' + Y(gv) + '" x2="' + (W - R) + '" y2="' + Y(gv) + '" class="chart-grid"/>' +
+        '<text x="' + (L - 5) + '" y="' + (Y(gv) + 3) + '" class="chart-axis" text-anchor="end">' + gv + '</text>';
+    }
+    s += '<polyline fill="none" stroke="' + color + '" stroke-width="2.5" points="' +
+      points.map(function (p, i) { return X(i).toFixed(1) + ',' + Y(p.y).toFixed(1); }).join(' ') + '"/>';
+    points.forEach(function (p, i) {
+      var lx = Math.max(26, Math.min(W - 26, X(i))); // keep date labels inside the viewBox
+      var vx = Math.max(L + 12, Math.min(W - 12, X(i))); // keep value labels clear of the y-axis labels
+      s += '<circle cx="' + X(i) + '" cy="' + Y(p.y) + '" r="4" fill="' + color + '"/>' +
+        '<text x="' + vx + '" y="' + (Y(p.y) - 8) + '" class="chart-val" text-anchor="middle">' + p.label + '</text>' +
+        '<text x="' + lx + '" y="' + (H - 8) + '" class="chart-axis" text-anchor="middle">' + esc(shortDate(p.x)) + '</text>';
+    });
+    return s + '</svg>';
+  }
+
+  function barChartSVG(bars, color) {
+    var W = 340, H = 190, L = 30, R = 10, T = 16, B = 26;
+    var iw = W - L - R, ih = H - T - B;
+    var max = Math.max.apply(null, bars.map(function (b) { return b.y; }).concat([1]));
+    var slot = iw / bars.length, bw = Math.min(44, slot * 0.58);
+    function Y(v) { return T + (1 - v / max) * ih; }
+    var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Bar chart">';
+    [0, 0.5, 1].forEach(function (f) {
+      var v = Math.round(max * f);
+      s += '<line x1="' + L + '" y1="' + Y(v) + '" x2="' + (W - R) + '" y2="' + Y(v) + '" class="chart-grid"/>' +
+        '<text x="' + (L - 5) + '" y="' + (Y(v) + 3) + '" class="chart-axis" text-anchor="end">' + v + '</text>';
+    });
+    bars.forEach(function (b, i) {
+      var cx = L + slot * i + slot / 2;
+      s += '<rect x="' + (cx - bw / 2) + '" y="' + Y(b.y) + '" width="' + bw + '" height="' + (T + ih - Y(b.y)) + '" rx="3" fill="' + color + '"/>' +
+        '<text x="' + cx + '" y="' + (Y(b.y) - 5) + '" class="chart-val" text-anchor="middle">' + b.y + '</text>' +
+        '<text x="' + Math.max(26, Math.min(W - 26, cx)) + '" y="' + (H - 8) + '" class="chart-axis" text-anchor="middle">' + esc(b.xlabel) + '</text>';
+    });
+    return s + '</svg>';
+  }
+
+  function groupedBarSVG(groups) {
+    var W = 340, H = 190, L = 30, R = 10, T = 22, B = 26;
+    var iw = W - L - R, ih = H - T - B;
+    var max = 1;
+    groups.forEach(function (g) { max = Math.max(max, g.a, g.b); });
+    var slot = iw / groups.length, bw = Math.min(20, slot * 0.3);
+    function Y(v) { return T + (1 - v / max) * ih; }
+    var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Grouped bar chart">' +
+      '<rect x="' + L + '" y="2" width="10" height="10" fill="#1e7a4f"/><text x="' + (L + 14) + '" y="11" class="chart-axis">For</text>' +
+      '<rect x="' + (L + 52) + '" y="2" width="10" height="10" fill="#e63b2e"/><text x="' + (L + 66) + '" y="11" class="chart-axis">Against</text>';
+    [0, 1].forEach(function (f) {
+      var v = Math.round(max * f);
+      s += '<line x1="' + L + '" y1="' + Y(v) + '" x2="' + (W - R) + '" y2="' + Y(v) + '" class="chart-grid"/>' +
+        '<text x="' + (L - 5) + '" y="' + (Y(v) + 3) + '" class="chart-axis" text-anchor="end">' + v + '</text>';
+    });
+    groups.forEach(function (g, i) {
+      var cx = L + slot * i + slot / 2;
+      s += '<rect x="' + (cx - bw - 1) + '" y="' + Y(g.a) + '" width="' + bw + '" height="' + (T + ih - Y(g.a)) + '" fill="#1e7a4f"/>' +
+        '<rect x="' + (cx + 1) + '" y="' + Y(g.b) + '" width="' + bw + '" height="' + (T + ih - Y(g.b)) + '" fill="#e63b2e"/>' +
+        '<text x="' + (cx - bw / 2 - 1) + '" y="' + (Y(g.a) - 4) + '" class="chart-val" text-anchor="middle">' + g.a + '</text>' +
+        '<text x="' + (cx + bw / 2 + 1) + '" y="' + (Y(g.b) - 4) + '" class="chart-val" text-anchor="middle">' + g.b + '</text>' +
+        '<text x="' + Math.max(26, Math.min(W - 26, cx)) + '" y="' + (H - 8) + '" class="chart-axis" text-anchor="middle">' + esc(g.xlabel) + '</text>';
+    });
+    return s + '</svg>';
+  }
+
+  function trendEmpty(msg) { return '<p class="empty-state trend-empty">' + esc(msg) + '</p>'; }
+
+  function renderTrends() {
+    var sk = P.skillTrend(record.assessments);
+    $('trend-skill').innerHTML = sk.length >= 2
+      ? lineChartSVG(sk.map(function (p) { return { x: p.date, y: p.average, label: p.average.toFixed(1) }; }), 1, 5, '#c22a20')
+      : trendEmpty('Save two assessments and your skill average becomes a line you can read at a glance.');
+    var wm = P.weeklyMinutesTrend(record.sessions, todayISO());
+    $('trend-minutes').innerHTML = wm.length >= 2
+      ? barChartSVG(wm.map(function (w) { return { y: w.minutes, xlabel: shortDate(w.weekStart) }; }), '#12263f')
+      : trendEmpty('Log practice sessions in two different weeks and your weekly minutes chart appears here.');
+    var mp = P.matchPointsTrend(record.matches);
+    $('trend-matches').innerHTML = mp.length >= 2
+      ? groupedBarSVG(mp.map(function (m) { return { a: m.pointsFor, b: m.pointsAgainst, xlabel: shortDate(m.date) }; }))
+      : trendEmpty('Log two matches and your points for and against appear here, side by side.');
   }
 
   /* ---------------- session planner ---------------- */
@@ -381,6 +504,16 @@
           '<button type="button" class="btn btn-ghost btn-sm" data-best-save="' + d.id + '">Save best</button>' +
           '<button type="button" class="btn btn-primary btn-sm" data-add-plan="' + d.id + '">Add to session plan</button></div></article>';
       });
+      if (currentTier() === 'pro') {
+        html += '<h4 class="prog-head">Pro progressions · ' + esc(f.name) + '</h4>';
+        P.progressionsInFamily(f.id).forEach(function (p) {
+          html += '<article class="drill-card prog-card">' +
+            '<span class="fam">Pro progression · ' + esc(f.name) + '</span>' +
+            '<h4>' + esc(p.name) + '</h4>' +
+            '<p>' + esc(p.how) + '</p>' +
+            '<p>Target: <span class="target">' + esc(p.target) + '</span></p></article>';
+        });
+      }
     });
     $('drill-list').innerHTML = html;
     $('drill-list').querySelectorAll('[data-best-save]').forEach(function (btn) {
@@ -472,6 +605,7 @@
   /* ---------------- skills assessment ---------------- */
   function renderSkillForm() {
     var latest = record.assessments[record.assessments.length - 1];
+    var tier = P.tierById(currentTier());
     var html = '';
     P.SKILLS.forEach(function (s) {
       var cur = latest ? latest.scores[s.name] : null;
@@ -480,11 +614,13 @@
         opts += '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + v + '</option>';
       }
       html += '<div class="skill-row"><span class="sname">' + esc(s.name) + '</span>' +
-        '<span class="sstd">A 3 looks like: ' + esc(s.standard) + '</span>' +
+        '<span class="sstd">' + esc(tier.anchor.charAt(0).toUpperCase() + tier.anchor.slice(1)) + ' looks like: ' + esc(P.standardFor(s, currentTier())) + '</span>' +
         '<select data-skill="' + esc(s.name) + '" aria-label="' + esc(s.name) + ' score">' + opts + '</select></div>';
     });
     $('skill-rows').innerHTML = html;
   }
+
+  $('a-tier').addEventListener('change', function () { setTier(this.value); });
 
   function renderSkills() {
     renderSkillForm();
@@ -590,6 +726,7 @@
     $('pr-paddle').value = p.paddle;
     $('pr-style').value = p.style;
     $('pr-why').value = p.why;
+    syncTierUI();
   }
 
   $('profile-form').addEventListener('submit', function (e) {
@@ -601,7 +738,8 @@
       rating: $('pr-rating').value.trim(),
       paddle: $('pr-paddle').value.trim(),
       style: $('pr-style').value.trim(),
-      why: $('pr-why').value.trim()
+      why: $('pr-why').value.trim(),
+      tier: P.normalizeTier($('pr-tier').value)
     };
     save(); render();
     toast('Profile saved.');
@@ -684,6 +822,7 @@
   /* ---------------- render all ---------------- */
   function render() {
     renderDashboard();
+    renderTrends();
     renderPlanner();
     renderProgram();
     renderLog();
@@ -695,6 +834,8 @@
     renderBackup();
   }
 
+  $('pr-tier').innerHTML = tierOptionsHtml;
+  $('a-tier').innerHTML = tierOptionsHtml;
   $('l-date').value = todayISO();
   $('m-date').value = todayISO();
   logBlocks.setBlocks(null);
