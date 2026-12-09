@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pickleball Practice Planner</title>
+<meta name="description" content="Drill on purpose. Track every session. Watch the rating climb. 24 drills, a session planner and log, a 16-skill assessment, and match records — all on your device.">
+<meta name="theme-color" content="#0d1b2e">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="6" width="19" height="25" rx="9" fill="#e63b2e"/><rect x="20.5" y="27" width="7" height="14" rx="3" fill="#f2f0ea" transform="rotate(24 24 34)"/><circle cx="35" cy="15" r="8" fill="#cde053"/><circle cx="32.6" cy="12.4" r="1.5" fill="#0d1b2e"/><circle cx="37.4" cy="12.4" r="1.5" fill="#0d1b2e"/><circle cx="35" cy="17.4" r="1.5" fill="#0d1b2e"/></svg>
+    <div>
+      <h1>Pickleball Practice Planner</h1>
+      <p class="tagline">Drill on purpose. Track every session. Watch the rating climb.</p>
+    </div>
+  </div>
+  <p id="save-status" class="save-status" role="status" aria-live="polite"></p>
+</header>
+
+<nav class="jump" aria-label="Sections">
+  <a href="#dashboard">Dashboard</a><a href="#planner">Plan</a><a href="#log">Log</a><a href="#library">Drills</a><a href="#matches">Matches</a><a href="#skills">Skills</a><a href="#goals">Goals</a><a href="#profile">Profile</a><a href="#backup">Backup</a>
+</nav>
+
+<main id="main">
+
+  <section id="dashboard" class="card">
+    <h2><span class="kicker">Where you stand</span>Dashboard</h2>
+    <div id="dash-empty" class="empty-state">
+      <p><strong>Nothing here yet.</strong> Load the sample data at the bottom of this page to see the planner working, or jump straight in: plan a session, log one you already played, or rate your skills.</p>
+    </div>
+    <div id="dash-body" hidden>
+      <div class="stat-grid">
+        <div><dt>Sessions logged</dt><dd id="dash-sessions" class="big-num">0</dd></div>
+        <div><dt>Practice minutes</dt><dd id="dash-minutes" class="big-num">0</dd></div>
+        <div><dt>Minutes this week</dt><dd id="dash-week" class="big-num">0</dd></div>
+        <div><dt>Matches</dt><dd id="dash-matches" class="big-num">—</dd></div>
+        <div><dt>Skill average</dt><dd id="dash-skill" class="big-num">—</dd></div>
+        <div><dt>Weakest skill</dt><dd id="dash-weak" class="accent-num">—</dd></div>
+      </div>
+      <p id="dash-family" class="muted"></p>
+      <p id="dash-next" class="muted"></p>
+      <p id="dash-backup-line" class="backup-line"></p>
+    </div>
+  </section>
+
+  <section id="planner" class="card">
+    <h2><span class="kicker">Before you play</span>Session Planner</h2>
+    <form id="plan-form">
+      <div class="grid2">
+        <label>Date <input id="p-date" type="date"></label>
+        <label>Session focus <input id="p-focus" type="text" placeholder="e.g. Third shot week" autocomplete="off"></label>
+      </div>
+      <h3>Warm-up checklist</h3>
+      <div id="p-warmups" class="check-grid"></div>
+      <h3>Drill blocks</h3>
+      <div id="p-blocks" class="blocks"></div>
+      <div class="row-between">
+        <button type="button" class="btn btn-ghost" id="p-add-block">+ Add drill block</button>
+        <p class="total-line">Planned total: <strong id="p-total">0</strong> minutes</p>
+      </div>
+      <div class="btn-row">
+        <button type="submit" class="btn btn-primary">Save plan</button>
+        <button type="button" class="btn btn-ghost" id="p-log-done" hidden>Log it as played</button>
+        <button type="button" class="btn btn-ghost" id="p-print" hidden>Print session plan</button>
+        <button type="button" class="btn btn-danger-ghost" id="p-clear" hidden>Clear plan</button>
+      </div>
+    </form>
+    <div class="program">
+      <h3>The 4-week program</h3>
+      <p class="muted">From the printed planner: four weeks, six days each, built from the drill library. Pick a week to see its days.</p>
+      <div class="seg-row" id="program-weeks" role="group" aria-label="Program week"></div>
+      <div id="program-days"></div>
+    </div>
+  </section>
+
+  <section id="log" class="card">
+    <h2><span class="kicker">After you play</span>Session Log</h2>
+    <p id="log-summary" class="muted"></p>
+    <div id="session-list"></div>
+    <form id="log-form" class="subform">
+      <h3>Log a session</h3>
+      <div class="grid2">
+        <label>Date <input id="l-date" type="date" required></label>
+        <label>With <input id="l-with" type="text" placeholder="Partner, coach, or solo" autocomplete="off"></label>
+      </div>
+      <label>Session focus <input id="l-focus" type="text" placeholder="e.g. Soft game basics" autocomplete="off"></label>
+      <h4>Drill blocks</h4>
+      <div id="l-blocks" class="blocks"></div>
+      <button type="button" class="btn btn-ghost" id="l-add-block">+ Add drill block</button>
+      <div class="grid2">
+        <label>Energy (1–10) <input id="l-energy" type="number" min="1" max="10" step="1" inputmode="numeric"></label>
+        <label>Effort (1–10) <input id="l-effort" type="number" min="1" max="10" step="1" inputmode="numeric"></label>
+      </div>
+      <label>What clicked today <textarea id="l-clicked" rows="2"></textarea></label>
+      <label>The one fix <input id="l-fix" type="text" autocomplete="off"></label>
+      <button type="submit" class="btn btn-primary">Add session</button>
+    </form>
+  </section>
+
+  <section id="library" class="card">
+    <h2><span class="kicker">The library</span>24 Drills, Six Families</h2>
+    <p class="muted">Every drill has a target. Beat it, write the new number in <strong>My best</strong>, and let the log prove it happened. A drill is done when you can do it tired.</p>
+    <div class="seg-row" id="family-filter" role="group" aria-label="Filter drills by family"></div>
+    <div id="drill-list"></div>
+  </section>
+
+  <section id="matches" class="card">
+    <h2><span class="kicker">Real games</span>Match Log</h2>
+    <p id="match-summary" class="muted"></p>
+    <div id="match-list"></div>
+    <form id="match-form" class="subform">
+      <h3>Log a match</h3>
+      <div class="grid2">
+        <label>Date <input id="m-date" type="date" required></label>
+        <label>Event <input id="m-event" type="text" placeholder="Open play, ladder, tournament" autocomplete="off"></label>
+      </div>
+      <div class="grid2">
+        <label>Partner <input id="m-partner" type="text" autocomplete="off"></label>
+        <label>Opponents <input id="m-opponents" type="text" autocomplete="off"></label>
+      </div>
+      <h4>Game scores</h4>
+      <div id="m-games"></div>
+      <label>The one fix <input id="m-fix" type="text" autocomplete="off"></label>
+      <button type="submit" class="btn btn-primary">Add match</button>
+    </form>
+  </section>
+
+  <section id="skills" class="card">
+    <h2><span class="kicker">Know your game</span>16-Skill Self-Assessment</h2>
+    <p class="muted">Rate each skill 1–5 against the standard: 1 = still learning it, 3 = reliable in club play, 5 = a genuine weapon. Rate the last month of play, not your best day. Your three lowest scores choose your next drill block.</p>
+    <form id="skill-form">
+      <div id="skill-rows"></div>
+      <label>Note <input id="a-note" type="text" placeholder="e.g. Season start" autocomplete="off"></label>
+      <button type="submit" class="btn btn-primary">Save assessment</button>
+    </form>
+    <div id="skill-suggest" hidden>
+      <h3>Your leaks, and the drills that answer them</h3>
+      <div id="skill-suggest-list"></div>
+    </div>
+    <div id="assessment-history"></div>
+  </section>
+
+  <section id="goals" class="card">
+    <h2><span class="kicker">The climb</span>Goals</h2>
+    <div id="goal-list"></div>
+    <form id="goal-form" class="subform">
+      <h3>Add a goal</h3>
+      <label>Goal <input id="g-text" type="text" placeholder="e.g. Third-shot drop lands 7 of 10" autocomplete="off" required></label>
+      <div class="grid2">
+        <label>Target / measure <input id="g-target" type="text" placeholder="e.g. Drill 5 target" autocomplete="off"></label>
+        <label>By <input id="g-by" type="date"></label>
+      </div>
+      <button type="submit" class="btn btn-primary">Add goal</button>
+    </form>
+  </section>
+
+  <section id="profile" class="card">
+    <h2><span class="kicker">The player</span>Player Profile</h2>
+    <form id="profile-form">
+      <div class="grid2">
+        <label>Name <input id="pr-name" type="text" autocomplete="off"></label>
+        <label>Dominant hand
+          <select id="pr-hand"><option value="right">Right</option><option value="left">Left</option></select>
+        </label>
+      </div>
+      <div class="grid2">
+        <label>Home court <input id="pr-court" type="text" autocomplete="off"></label>
+        <label>Rating / DUPR <input id="pr-rating" type="text" autocomplete="off" placeholder="e.g. 3.5"></label>
+      </div>
+      <div class="grid2">
+        <label>Paddle <input id="pr-paddle" type="text" autocomplete="off"></label>
+        <label>Play style <input id="pr-style" type="text" autocomplete="off"></label>
+      </div>
+      <label>Why I play, and why I want to improve <textarea id="pr-why" rows="3"></textarea></label>
+      <p class="muted">Write it plainly. On the mornings practice feels optional, this paragraph is the coach.</p>
+      <button type="submit" class="btn btn-primary">Save profile</button>
+    </form>
+  </section>
+
+  <section id="backup" class="card">
+    <h2><span class="kicker">Your data, your device</span>Backup &amp; Reset</h2>
+    <div id="backup-panel">
+      <h3 id="backup-status-title">No backup yet</h3>
+      <p id="backup-status-text" class="muted"></p>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btn-export">Export backup</button>
+        <button type="button" class="btn btn-ghost" id="btn-import">Import backup</button>
+        <input type="file" id="file-import" accept="application/json,.json" hidden>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-ghost" id="btn-sample">Load sample data</button>
+      <button type="button" class="btn btn-danger-ghost" id="btn-clear">Clear everything</button>
+    </div>
+    <p class="muted">The sample is a fictional player, Sam Volley — explore freely, then clear it and start your own. <a href="./privacy.html">Privacy policy</a>: no accounts, no tracking, everything stays on this device.</p>
+  </section>
+
+</main>
+
+<section id="print-sheet" aria-hidden="true"></section>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="./planner.js"></script>
+<script src="./app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>

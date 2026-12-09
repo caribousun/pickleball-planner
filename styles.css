@@ -1,0 +1,181 @@
+/* Pickleball Practice Planner — Pickles color world, shared with the
+   printed planner: navy #0D1B2E, red #E63B2E, ball green #CDE053,
+   cool ground #EEF2F6. */
+:root {
+  --navy: #12263f; --navy-deep: #0d1b2e;
+  --red: #e63b2e; --red-dark: #c22a20;
+  --ball: #cde053; --ball-dark: #9db32e;
+  --paper: #eef2f6; --card: #ffffff;
+  --ink: #17222f; --ink-soft: #5c6b7a;
+  --line: #dce3ea; --good: #1e7a4f;
+  /* Focus indicator: 3.61:1 on white, >=4.24:1 on every navy header stop. */
+  --focus: #75911b;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; color: var(--ink); line-height: 1.55;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: radial-gradient(1100px 480px at 50% -180px, rgba(205,224,83,.16), rgba(205,224,83,0) 70%), var(--paper);
+  -webkit-text-size-adjust: 100%;
+}
+.app-header {
+  color: #fff; padding: 26px 18px 20px;
+  background: linear-gradient(155deg, var(--navy) 0%, var(--navy-deep) 60%, #081120 100%);
+  border-bottom: 5px solid var(--red);
+}
+.brand { display: flex; gap: 14px; align-items: center; max-width: 880px; margin: 0 auto; }
+.brand-mark { width: 52px; height: 52px; flex: none; }
+.app-header h1 { margin: 0; font-size: 1.55rem; letter-spacing: .01em; }
+.tagline { margin: 2px 0 0; opacity: .92; font-size: .95rem; }
+.save-status { max-width: 880px; margin: 10px auto 0; font-size: .85rem; color: var(--ball); min-height: 1.2em; }
+.save-status.warn { color: #ffb3ab; font-weight: 600; }
+.jump {
+  display: flex; gap: 4px; flex-wrap: wrap; justify-content: center;
+  max-width: 880px; margin: 12px auto 0; padding: 0 12px;
+}
+.jump a {
+  color: var(--navy-deep); text-decoration: none; font-weight: 600; font-size: .88rem;
+  padding: 6px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line);
+}
+.jump a:hover { border-color: var(--red); color: var(--red-dark); }
+main { max-width: 880px; margin: 0 auto; padding: 14px 14px 48px; }
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+  padding: 22px 22px 18px; margin: 16px 0;
+  box-shadow: 0 1px 2px rgba(13,27,46,.05), 0 10px 30px -14px rgba(13,27,46,.18);
+}
+h2 { margin: 0 0 12px; font-size: 1.3rem; color: var(--navy-deep); }
+h2 .kicker { display: block; font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--red-dark); margin-bottom: 2px; }
+h3 { margin: 20px 0 8px; font-size: 1.05rem; color: var(--navy-deep); }
+h4 { margin: 14px 0 6px; font-size: .95rem; color: var(--navy-deep); }
+p { margin: 0 0 10px; }
+.muted { color: var(--ink-soft); }
+.empty-state { border: 1.5px dashed var(--line); border-radius: 14px; padding: 16px; color: var(--ink-soft); }
+label { display: block; font-weight: 600; font-size: .9rem; margin: 0 0 10px; }
+input, select, textarea {
+  display: block; width: 100%; margin-top: 4px; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: 10px; font: inherit; font-weight: 400;
+  background: #fff; color: var(--ink);
+}
+input:focus, select:focus, textarea:focus { outline: 3px solid var(--focus); outline-offset: 1px; border-color: var(--focus); box-shadow: 0 0 0 4px rgba(117,145,27,.22); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Date fields: Chromium paints focus per internal segment; the thicker
+   offset outline + shadow ring keeps an indicator visible on every segment. */
+input[type="date"]:focus { outline: 3px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(117,145,27,.30); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+@media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } }
+.btn {
+  font: inherit; font-weight: 700; cursor: pointer; border-radius: 12px;
+  padding: 10px 18px; border: 1px solid transparent;
+}
+/* Light stop #d63a2c: white text is 4.67:1 there, 5.76:1 at the dark stop —
+   AA across the whole gradient. Bright #f05244 (3.50:1) was retired. */
+.btn-primary { background: linear-gradient(155deg, #d63a2c, var(--red-dark)); color: #fff; }
+.btn-primary:hover { filter: brightness(1.06); }
+.btn-ghost { background: #fff; border-color: var(--line); color: var(--navy-deep); }
+.btn-ghost:hover { border-color: var(--red); color: var(--red-dark); }
+.btn-danger-ghost { background: #fff; border-color: var(--line); color: var(--red-dark); }
+.btn-danger-ghost:hover { border-color: var(--red-dark); background: #fdf0ef; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0 6px; }
+.btn-sm { padding: 5px 11px; font-size: .85rem; border-radius: 9px; }
+.stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 18px; margin: 6px 0 10px; }
+@media (max-width: 560px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+.stat-grid dt { font-size: .8rem; color: var(--ink-soft); font-weight: 600; }
+.stat-grid dd { margin: 0; }
+.big-num { font-size: 1.7rem; font-weight: 800; color: var(--navy-deep); }
+.accent-num { font-size: 1.15rem; font-weight: 700; color: var(--red-dark); }
+.backup-line { font-size: .9rem; color: var(--ink-soft); border-top: 1px solid var(--line); padding-top: 10px; }
+.check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
+@media (max-width: 560px) { .check-grid { grid-template-columns: 1fr; } }
+.check-item { display: flex; gap: 9px; align-items: center; font-weight: 500; margin: 0; padding: 5px 0; }
+.check-item input { width: auto; margin: 0; accent-color: var(--red); }
+.blocks { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.block-row { display: grid; grid-template-columns: 1fr 92px 1.2fr auto; gap: 8px; align-items: end; }
+.block-row.no-score { grid-template-columns: 1fr 92px auto; }
+.block-row label { margin: 0; font-size: .8rem; }
+.block-row input, .block-row select { margin-top: 2px; }
+@media (max-width: 560px) {
+  .block-row, .block-row.no-score { grid-template-columns: 1fr 76px auto; }
+  /* Score / result stays available on phone, stacked full-width under the
+     drill + minutes row instead of being hidden. */
+  .block-row .score-wrap { grid-column: 1 / -1; grid-row: 2; }
+  .block-row .b-remove { grid-column: 3; grid-row: 1; }
+}
+/* Touch targets: every phone control gets a >=40px effective hit height.
+   Scoped to small viewports so desktop rendering is unchanged. */
+@media (max-width: 700px) {
+  .btn-sm { min-height: 40px; padding-top: 8px; padding-bottom: 8px; }
+  .b-remove { min-width: 40px; }
+  .seg { min-height: 40px; padding-top: 9px; padding-bottom: 9px; }
+  .jump a { min-height: 40px; display: inline-flex; align-items: center; }
+  input:not([type="checkbox"]), select, textarea { min-height: 40px; }
+  .check-item { min-height: 40px; }
+  .check-item input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+  .goal-row { min-height: 40px; }
+  .goal-row input[type="checkbox"] { width: 20px; height: 20px; margin-top: 0; flex: none; }
+  .goal-check { min-width: 40px; min-height: 40px; align-items: center; justify-content: center; }
+}
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.total-line { margin: 0; font-size: 1rem; }
+.seg-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 14px; }
+.seg {
+  font: inherit; font-size: .87rem; font-weight: 600; cursor: pointer;
+  padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--navy-deep);
+}
+.seg.active { background: var(--navy-deep); color: #fff; border-color: var(--navy-deep); }
+.drill-card { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 10px 0; }
+.drill-card h4 { margin: 0 0 4px; font-size: 1rem; }
+.drill-card .fam { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--red-dark); font-weight: 700; }
+.drill-card p { margin: 4px 0; font-size: .94rem; }
+.drill-card .target { font-weight: 700; color: var(--navy-deep); }
+.best-row { display: flex; gap: 8px; align-items: end; margin-top: 8px; flex-wrap: wrap; }
+.best-row label { margin: 0; flex: 1; min-width: 160px; font-size: .82rem; }
+.family-head { margin: 18px 0 2px; font-size: 1.05rem; color: var(--navy-deep); }
+.family-blurb { color: var(--ink-soft); font-size: .9rem; margin: 0 0 4px; }
+.entry { border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin: 10px 0; }
+.entry-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.entry-head strong { color: var(--navy-deep); }
+.entry .meta { color: var(--ink-soft); font-size: .87rem; }
+.entry ul { margin: 6px 0; padding-left: 1.2rem; }
+.entry p { margin: 4px 0; font-size: .94rem; }
+.result-chip { font-weight: 800; padding: 2px 10px; border-radius: 999px; font-size: .85rem; }
+.result-W { background: #e2f2e7; color: var(--good); }
+.result-L { background: #fdeceb; color: var(--red-dark); }
+.result-D { background: #fdf6d8; color: #7a6410; }
+.skill-row { display: grid; grid-template-columns: 150px 1fr 86px; gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.skill-row .sname { font-weight: 700; color: var(--navy-deep); }
+.skill-row .sstd { color: var(--ink-soft); font-size: .88rem; }
+.skill-row select { margin: 0; }
+@media (max-width: 640px) { .skill-row { grid-template-columns: 1fr 76px; } .skill-row .sstd { grid-column: 1 / -1; order: 3; } }
+table.days { width: 100%; border-collapse: collapse; font-size: .92rem; }
+table.days th, table.days td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.days th { color: var(--ink-soft); font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; }
+.goal-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.goal-row input[type="checkbox"] { width: auto; margin-top: 5px; accent-color: var(--good); }
+/* Label wrapper: the label is the checkbox's hit area, so a tidy 20px box
+   can still offer a full-size tap target (see the <=700px block). */
+.goal-check { display: flex; align-items: flex-start; margin: 0; cursor: pointer; }
+.goal-row .gtext.done { text-decoration: line-through; color: var(--ink-soft); }
+.goal-row .grow { flex: 1; }
+.subform { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 4px; }
+.toast {
+  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+  background: var(--navy-deep); color: #fff; padding: 11px 20px; border-radius: 12px;
+  font-weight: 600; box-shadow: 0 12px 30px -8px rgba(13,27,46,.5); z-index: 50; max-width: 92vw; text-align: center;
+}
+.game-row { display: grid; grid-template-columns: auto 1fr 1fr; gap: 10px; align-items: end; margin-bottom: 8px; }
+.game-row span { font-weight: 700; padding-bottom: 10px; }
+#print-sheet { display: none; }
+@media print {
+  body { background: #fff; }
+  body > :not(#print-sheet) { display: none !important; }
+  #print-sheet { display: block; color: #000; padding: 10px 6px; }
+  #print-sheet h1 { font-size: 1.5rem; margin: 0 0 2px; }
+  #print-sheet h2 { font-size: 1.1rem; margin: 16px 0 6px; color: #000; }
+  #print-sheet table { width: 100%; border-collapse: collapse; }
+  #print-sheet th, #print-sheet td { border: 1px solid #999; padding: 7px 9px; text-align: left; font-size: .92rem; }
+  #print-sheet .muted { color: #444; }
+  #print-sheet .checkline { margin: 3px 0; }
+}
