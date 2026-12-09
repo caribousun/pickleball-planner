@@ -54,19 +54,36 @@
     <p class="muted">Your game as pictures, drawn from your own assessments, session log, and match log. Nothing here is estimated — a chart appears when there is enough real data to draw it honestly.</p>
     <h3>Skill average over time</h3>
     <div id="trend-skill"></div>
+    <h3>Rating history</h3>
+    <div id="trend-rating"></div>
     <h3>Practice minutes per week</h3>
     <div id="trend-minutes"></div>
     <h3>Match points, for and against</h3>
     <div id="trend-matches"></div>
+    <h3>Win rate over the season</h3>
+    <div id="trend-winrate"></div>
+    <h3>Cumulative point differential</h3>
+    <div id="trend-diff"></div>
   </section>
 
   <section id="planner" class="card">
     <h2><span class="kicker">Before you play</span>Session Planner</h2>
+    <div class="plan-bar">
+      <label>Saved plans
+        <select id="p-plan-select" aria-label="Choose a saved plan"></select>
+      </label>
+      <div class="btn-row">
+        <button type="button" class="btn btn-ghost btn-sm" id="p-plan-new">+ New plan</button>
+        <button type="button" class="btn btn-danger-ghost btn-sm" id="p-plan-delete" hidden>Delete plan</button>
+      </div>
+    </div>
+    <p class="muted">Keep a plan per job: a beginner clinic, an intermediate clinic, and your own session can all live here at once. Switch plans above — each keeps its own date, focus, warm-ups, and drills.</p>
     <form id="plan-form">
       <div class="grid2">
+        <label>Plan name <input id="p-name" type="text" placeholder="e.g. Plan 1" autocomplete="off"></label>
         <label>Date <input id="p-date" type="date"></label>
-        <label>Session focus <input id="p-focus" type="text" placeholder="e.g. Third shot week" autocomplete="off"></label>
       </div>
+      <label>Session focus <input id="p-focus" type="text" placeholder="e.g. Third shot week" autocomplete="off"></label>
       <h3>Warm-up checklist</h3>
       <div id="p-warmups" class="check-grid"></div>
       <h3>Drill blocks</h3>
@@ -79,8 +96,10 @@
         <button type="submit" class="btn btn-primary">Save plan</button>
         <button type="button" class="btn btn-ghost" id="p-log-done" hidden>Log it as played</button>
         <button type="button" class="btn btn-ghost" id="p-print" hidden>Print session plan</button>
-        <button type="button" class="btn btn-danger-ghost" id="p-clear" hidden>Clear plan</button>
+        <button type="button" class="btn btn-ghost" id="p-print-full" hidden>Print with full instructions</button>
+        <button type="button" class="btn btn-danger-ghost" id="p-clear" hidden>Delete plan</button>
       </div>
+      <p class="muted"><strong>Print with full instructions</strong> is the coach handout: it prints every drill&rsquo;s complete how-it-works text, so anyone holding the sheet can run the session.</p>
     </form>
     <div class="program">
       <h3>The 4-week program</h3>
@@ -115,8 +134,8 @@
   </section>
 
   <section id="library" class="card">
-    <h2><span class="kicker">The library</span>24 Drills, Six Families</h2>
-    <p class="muted">Every drill has a target. Beat it, write the new number in <strong>My best</strong>, and let the log prove it happened. A drill is done when you can do it tired.</p>
+    <h2><span class="kicker">The library</span>36 Drills, Six Families</h2>
+    <p class="muted">The 24 base drills plus the 12 Pro progressions — full drills in their own right, with their own My Best and a place in your session plans. Every drill has a target, and targets re-bar to your standards tier. Beat the number, enter the new count in <strong>My best</strong>, and the dated history proves it happened. A drill is done when you can do it tired.</p>
     <div class="seg-row" id="family-filter" role="group" aria-label="Filter drills by family"></div>
     <div id="drill-list"></div>
   </section>
@@ -135,6 +154,10 @@
         <label>Partner <input id="m-partner" type="text" autocomplete="off"></label>
         <label>Opponents <input id="m-opponents" type="text" autocomplete="off"></label>
       </div>
+      <div class="grid2">
+        <label>Opponent rating (optional) <input id="m-opprating" type="text" placeholder="e.g. 4.0" autocomplete="off"></label>
+        <label>Unforced errors — your tally (optional) <input id="m-ue" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="whole match"></label>
+      </div>
       <h4>Game scores</h4>
       <div id="m-games"></div>
       <label>The one fix <input id="m-fix" type="text" autocomplete="off"></label>
@@ -144,7 +167,7 @@
 
   <section id="skills" class="card">
     <h2><span class="kicker">Know your game</span>16-Skill Self-Assessment</h2>
-    <p class="muted">Rate each skill 1–5 against the standard: 1 = still learning it, 3 = reliable in club play, 5 = a genuine weapon. Rate the last month of play, not your best day. Your three lowest scores choose your next drill block.</p>
+    <p class="muted">Rate each skill 1–5 against the standard: 1 = still learning it, 3 = reliable in club play, 5 = a genuine weapon. Rate the last month of play, not your best day. Your three lowest scores choose your next drill block. And where the bar is written as a count, <strong>enter the count</strong> in the Measured field — the app checks it against the bar, so the assessment measures what the standard actually says.</p>
     <label class="tier-pick">Standards tier
       <select id="a-tier"></select>
     </label>
@@ -200,6 +223,16 @@
       <p class="muted">Write it plainly. On the mornings practice feels optional, this paragraph is the coach.</p>
       <button type="submit" class="btn btn-primary">Save profile</button>
     </form>
+    <form id="rating-form" class="subform">
+      <h3>Rating history</h3>
+      <p class="muted">Your current rating lives above — but a single number forgets. Log a dated entry every time it moves and Trends charts the climb.</p>
+      <div id="rating-list"></div>
+      <div class="grid2">
+        <label>Date <input id="rt-date" type="date"></label>
+        <label>Rating <input id="rt-value" type="text" inputmode="decimal" placeholder="e.g. 3.75" autocomplete="off"></label>
+      </div>
+      <button type="submit" class="btn btn-ghost">Add rating entry</button>
+    </form>
   </section>
 
   <section id="backup" class="card">
@@ -212,6 +245,19 @@
         <button type="button" class="btn btn-ghost" id="btn-import">Import backup</button>
         <input type="file" id="file-import" accept="application/json,.json" hidden>
       </div>
+    </div>
+    <div id="csv-panel">
+      <h3>CSV — your data, in the open</h3>
+      <p class="muted">Backups restore this app; CSV sets the data free. Export flat files any spreadsheet can read (drill names, not codes), and import a match log you kept elsewhere.</p>
+      <div class="btn-row">
+        <button type="button" class="btn btn-ghost" id="btn-csv-sessions">Export sessions CSV</button>
+        <button type="button" class="btn btn-ghost" id="btn-csv-matches">Export matches CSV</button>
+        <button type="button" class="btn btn-ghost" id="btn-csv-import">Import matches CSV</button>
+        <input type="file" id="file-csv-import" accept="text/csv,.csv" hidden>
+      </div>
+      <p class="muted">Match CSV format — one row per match, header first:<br>
+      <code>date,event,partner,opponents,opp_rating,unforced_errors,fix,games</code><br>
+      Games go in one field as <code>us-them</code> pairs joined by semicolons, e.g. <code>11-7;9-11;11-5</code>. Dates are YYYY-MM-DD. Imported matches are <em>added</em> to your log; invalid rows are skipped and reported, never silently dropped.</p>
     </div>
     <div class="btn-row">
       <button type="button" class="btn btn-ghost" id="btn-sample">Load sample data</button>

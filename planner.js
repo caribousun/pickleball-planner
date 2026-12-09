@@ -8,7 +8,12 @@
   'use strict';
 
   var PRODUCT_ID = 'pickleball-planner';
-  var BACKUP_VERSION = 1;
+  /* Backup envelope version. v3 exports carry version 3; backups
+     written by the v1 and v2 apps (envelope version 1) still import —
+     parseBackup accepts 1, 2, and 3 and normalization applies the
+     v3 defaults (ratings, named plans, measured counts) to old data. */
+  var BACKUP_VERSION = 3;
+  var ACCEPTED_BACKUP_VERSIONS = [1, 2, 3];
 
   /* ---------------- content: drill library ---------------- */
   var FAMILIES = [
@@ -90,6 +95,84 @@
 
   function progressionsInFamily(famId) { return PROGRESSIONS.filter(function (p) { return p.family === famId; }); }
 
+  /* ---------------- v3: measurement + per-tier targets ----------------
+     Every drill (base and progression) carries a numeric measure: the
+     count a result is recorded in, the attempts it is out of (null for
+     streaks/totals/levels), and the unit label. Base drills also carry
+     a Developing and a Pro target; the Competitive target is the
+     drill's original `target` text — byte-identical to the printed
+     planner — and is never rewritten here. Extras live in tables so
+     the printed-planner content above stays untouched. */
+  var DRILL_EXTRAS = {
+    d1:  { dev: '15 in a row', pro: '50 in a row, none attackable', measure: { count: 30, of: null, unit: 'in a row' } },
+    d2:  { dev: '30 total', pro: '80 total, both sides', measure: { count: 50, of: null, unit: 'total' } },
+    d3:  { dev: '8 of 20', pro: '15 of 20, both corners', measure: { count: 12, of: 20, unit: 'on target' } },
+    d4:  { dev: '6 of 10 in', pro: '9 of 10 in, none attackable', measure: { count: 8, of: 10, unit: 'in' } },
+    d5:  { dev: '5 of 10 in', pro: '8 of 10 in against a set returner', measure: { count: 7, of: 10, unit: 'in' } },
+    d6:  { dev: '8 straight', pro: '20 straight, advancing every time', measure: { count: 15, of: null, unit: 'straight' } },
+    d7:  { dev: '6 of 10 reads', pro: '9 of 10 reads, and the shot lands too', measure: { count: 8, of: 10, unit: 'reads' } },
+    d8:  { dev: '4 of 8 fifths in', pro: '7 of 8 fifths in', measure: { count: 6, of: 8, unit: 'fifths in' } },
+    d9:  { dev: '6 in a row', pro: '10 in a row off full-pace drives', measure: { count: 12, of: null, unit: 'in a row' } },
+    d10: { dev: '5 straight', pro: '8 straight, ending at the line', measure: { count: 10, of: null, unit: 'straight' } },
+    d11: { dev: 'Win 2 of 10', pro: 'Win 5 of 10', measure: { count: 4, of: 10, unit: 'points won' } },
+    d12: { dev: 'Clear level 2', pro: 'Clear level 5', measure: { count: 3, of: null, unit: 'level cleared' } },
+    d13: { dev: '20 in a row', pro: '60 in a row, no swings', measure: { count: 40, of: null, unit: 'in a row' } },
+    d14: { dev: '18 of 30 clean', pro: '28 of 30 clean', measure: { count: 25, of: 30, unit: 'clean' } },
+    d15: { dev: '5 of 10 handled', pro: '9 of 10 handled, counters included', measure: { count: 8, of: 10, unit: 'handled' } },
+    d16: { dev: '5 of 10 in', pro: '8 of 10 in, at the feet', measure: { count: 7, of: 10, unit: 'in' } },
+    d17: { dev: '12 of 20', pro: '18 of 20, corners called', measure: { count: 16, of: 20, unit: 'in the back third' } },
+    d18: { dev: '6 of 10 thirds in', pro: '9 of 10 thirds in', measure: { count: 8, of: 10, unit: 'thirds in' } },
+    d19: { dev: '12 of 20 deep', pro: '18 of 20 deep', measure: { count: 16, of: 20, unit: 'deep' } },
+    d20: { dev: '12 of 20 in', pro: '17 of 20 in', measure: { count: 15, of: 20, unit: 'in' } },
+    d21: { dev: '8 of 20 at feet', pro: '15 of 20 at feet, dipping', measure: { count: 12, of: 20, unit: 'at feet' } },
+    d22: { dev: '5 of 10 clean', pro: '8 of 10 clean, right balls only', measure: { count: 7, of: 10, unit: 'clean' } },
+    d23: { dev: '7 of 10 choices', pro: '10 of 10 choices', measure: { count: 9, of: 10, unit: 'choices' } },
+    d24: { dev: '6 of 10 in', pro: '9 of 10 in, to a corner', measure: { count: 8, of: 10, unit: 'in' } }
+  };
+  var PROGRESSION_MEASURES = {
+    p1:  { count: 3, of: null, unit: 'minutes' },
+    p2:  { count: 8, of: 10, unit: 'handled' },
+    p3:  { count: 7, of: 10, unit: 'in' },
+    p4:  { count: 6, of: 10, unit: 'won by shot five' },
+    p5:  { count: 8, of: 10, unit: 'reset' },
+    p6:  { count: 5, of: null, unit: 'level cleared' },
+    p7:  { count: 1, of: null, unit: 'games won to 11' },
+    p8:  { count: 7, of: 10, unit: 'counters in' },
+    p9:  { count: 14, of: 20, unit: 'matching the call' },
+    p10: { count: 8, of: 10, unit: 'unattackable' },
+    p11: { count: 6, of: 10, unit: 'exchanges won' },
+    p12: { count: 8, of: 10, unit: 'in' }
+  };
+
+  DRILLS.forEach(function (d) {
+    var x = DRILL_EXTRAS[d.id];
+    if (x) { d.targetDev = x.dev; d.targetPro = x.pro; d.measure = x.measure; }
+  });
+  PROGRESSIONS.forEach(function (p, i) {
+    p.id = 'p' + (i + 1);
+    p.progression = true;
+    if (PROGRESSION_MEASURES[p.id]) p.measure = PROGRESSION_MEASURES[p.id];
+    DRILL_BY_ID[p.id] = p;
+  });
+  var ALL_DRILLS = DRILLS.concat(PROGRESSIONS);
+
+  /* The target a drill is judged against at a tier. Competitive
+     returns the drill's original target text, untouched. */
+  function targetFor(drill, tierId) {
+    if (!drill) return '';
+    if (tierId === 'developing' && drill.targetDev) return drill.targetDev;
+    if (tierId === 'pro' && drill.targetPro) return drill.targetPro;
+    return drill.target;
+  }
+
+  /* Human display for a numeric result/best against a measure:
+     "24 in a row", or "13 of 20 deep" when the drill is scored of N. */
+  function formatCount(count, measure) {
+    if (count === null || count === undefined || !measure) return '';
+    if (measure.of) return count + ' of ' + measure.of + ' ' + measure.unit;
+    return count + ' ' + measure.unit;
+  }
+
   /* ---------------- content: 16-skill self-assessment ----------------
      Every skill carries three bars, one per tier: `dev` (Developing),
      `standard` (Competitive — the club-play bar the printed planner
@@ -133,6 +216,54 @@
   ];
   var SKILL_BY_NAME = {};
   SKILLS.forEach(function (s) { SKILL_BY_NAME[s.name] = s; });
+
+  /* v3: every skill also carries a measured-count definition — the
+     tally the bar is actually written in. `of` is the fixed attempts
+     base (null = open count), `bars` is the count that meets the bar
+     at each tier, and lowerBetter flips the comparison (error counts). */
+  var SKILL_MEASURES = {
+    'Serve':               { prompt: 'Serves landing in the back third', of: 10, unit: 'of 10', bars: { developing: 7, competitive: 8, pro: 9 } },
+    'Return of serve':     { prompt: 'Returns deep and neutralizing', of: 10, unit: 'of 10', bars: { developing: 6, competitive: 8, pro: 9 } },
+    'Forehand drive':      { prompt: 'Unforced errors in 10 drives', of: 10, unit: 'errors in 10', lowerBetter: true, bars: { developing: 4, competitive: 3, pro: 1 } },
+    'Backhand drive':      { prompt: 'Backhands cross-court at the feet', of: 10, unit: 'of 10', bars: { developing: 5, competitive: 7, pro: 8 } },
+    'Dinks':               { prompt: 'Longest dink rally without a pop-up', of: null, unit: 'balls in a row', bars: { developing: 10, competitive: 20, pro: 50 } },
+    'Third-shot drop':     { prompt: 'Drops landing in the kitchen, of 10 from the baseline', of: 10, unit: 'of 10', bars: { developing: 5, competitive: 7, pro: 8 } },
+    'Third-shot drive':    { prompt: 'Drives dipping at the returner\u2019s feet', of: 10, unit: 'of 10', bars: { developing: 7, competitive: 8, pro: 8 } },
+    'Transition resets':   { prompt: 'Mid-court balls reset into the kitchen', of: 10, unit: 'of 10', bars: { developing: 4, competitive: 7, pro: 8 } },
+    'Volleys':             { prompt: 'Hands exchanges controlled without a swing', of: 10, unit: 'of 10', bars: { developing: 6, competitive: 8, pro: 9 } },
+    'Blocks & counters':   { prompt: 'Speed-ups blocked soft or countered', of: 10, unit: 'of 10', bars: { developing: 5, competitive: 7, pro: 8 } },
+    'Speed-ups & put-aways': { prompt: 'Put-aways finished', of: 10, unit: 'of 10', bars: { developing: 5, competitive: 8, pro: 9 } },
+    'Overheads & lobs':    { prompt: 'Overheads finished to a corner', of: 10, unit: 'of 10', bars: { developing: 5, competitive: 8, pro: 9 } },
+    'Footwork & split-step': { prompt: 'Opponent contacts you split-stepped on', of: 10, unit: 'of 10', bars: { developing: 6, competitive: 9, pro: 10 } },
+    'Court positioning':   { prompt: 'Rallies with the middle covered', of: 10, unit: 'of 10', bars: { developing: 6, competitive: 9, pro: 10 } },
+    'Shot selection':      { prompt: 'Unforced errors in your last game', of: null, unit: 'per game', lowerBetter: true, bars: { developing: 10, competitive: 7, pro: 4 } },
+    'Mental game':         { prompt: 'Points after an error played clean', of: 10, unit: 'of 10', bars: { developing: 5, competitive: 8, pro: 10 } }
+  };
+  SKILLS.forEach(function (s) { if (SKILL_MEASURES[s.name]) s.measure = SKILL_MEASURES[s.name]; });
+
+  /* Compare one measured count with the tier bar for its skill.
+     Returns {count, bar, met, shortBy} or null when unmeasured. */
+  function measuredStatus(skill, count, tierId) {
+    if (!skill || !skill.measure) return null;
+    var n = +count;
+    if (!isFinite(n)) return null;
+    var bar = skill.measure.bars[normalizeTier(tierId)];
+    var met = skill.measure.lowerBetter ? n <= bar : n >= bar;
+    return { count: n, bar: bar, met: met, shortBy: met ? 0 : Math.abs(bar - n) };
+  }
+
+  /* Per-skill measured picture for one assessment snapshot:
+     {skillName: {count, bar, met, shortBy}} — only measured skills. */
+  function measuredSummary(assessment, tierId) {
+    var out = {};
+    if (!assessment || !isPlainObject(assessment.measured)) return out;
+    SKILLS.forEach(function (s) {
+      if (assessment.measured[s.name] === undefined) return;
+      var st = measuredStatus(s, assessment.measured[s.name], tierId);
+      if (st) out[s.name] = st;
+    });
+    return out;
+  }
 
   /* ---------------- content: warm-ups + 4-week program ---------------- */
   var WARMUPS = ['Joint circles', 'Jog & side shuffles', 'Shadow swings', 'Wall volleys',
@@ -299,7 +430,11 @@
   }
 
   function matchStats(matches) {
-    var out = { played: 0, wins: 0, losses: 0, draws: 0, winPct: null, pointsFor: 0, pointsAgainst: 0 };
+    var out = {
+      played: 0, wins: 0, losses: 0, draws: 0, winPct: null,
+      pointsFor: 0, pointsAgainst: 0,
+      ueMatches: 0, ueTotal: 0, ueGames: 0, uePerGame: null
+    };
     if (!Array.isArray(matches)) return out;
     matches.forEach(function (m) {
       if (!m) return;
@@ -313,8 +448,14 @@
         if (isFinite(us)) out.pointsFor += us;
         if (isFinite(them)) out.pointsAgainst += them;
       });
+      if (m.ue !== null && m.ue !== undefined && isFinite(+m.ue)) {
+        out.ueMatches++;
+        out.ueTotal += +m.ue;
+        out.ueGames += (m.games || []).length;
+      }
     });
     if (out.played > 0) out.winPct = Math.round((out.wins / out.played) * 100);
+    if (out.ueGames > 0) out.uePerGame = Math.round((out.ueTotal / out.ueGames) * 10) / 10;
     return out;
   }
 
@@ -399,13 +540,181 @@
     return out;
   }
 
+  /* [{date, value}] — dated rating entries, oldest first, values as
+     numbers. Entries whose value does not parse are skipped. */
+  function ratingTrend(ratings) {
+    if (!Array.isArray(ratings)) return [];
+    var out = [];
+    ratings.forEach(function (r) {
+      if (!r || !isISODate(r.date)) return;
+      var v = parseFloat(r.value);
+      if (isFinite(v)) out.push({ date: r.date, value: v });
+    });
+    out.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    return out;
+  }
+
+  /* Season trajectory per decided match, oldest first:
+     {date, played, winPct (cumulative), cumDiff (cumulative PF−PA)}.
+     This is how league improvement actually reads: the win rate and
+     the point differential as a running line, not per-match bars. */
+  function matchSeasonTrend(matches) {
+    if (!Array.isArray(matches)) return [];
+    var decided = [];
+    matches.forEach(function (m) {
+      if (!m || !isISODate(m.date)) return;
+      var r = matchResult(m.games);
+      if (!r) return;
+      var pf = 0, pa = 0;
+      (m.games || []).forEach(function (g) {
+        if (!g) return;
+        var us = +g.us, them = +g.them;
+        if (isFinite(us)) pf += us;
+        if (isFinite(them)) pa += them;
+      });
+      decided.push({ date: m.date, result: r, diff: pf - pa });
+    });
+    decided.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    var played = 0, wins = 0, cum = 0;
+    return decided.map(function (m) {
+      played++;
+      if (m.result === 'W') wins++;
+      cum += m.diff;
+      return { date: m.date, played: played, winPct: Math.round((wins / played) * 100), cumDiff: cum };
+    });
+  }
+
+  /* ---------------- CSV export / import ----------------
+     Flat, portable shapes (drill NAMES, not internal codes) so the
+     data lives outside this app too. Match CSV format:
+       date,event,partner,opponents,opp_rating,unforced_errors,fix,games
+       games is one field of "us-them" pairs joined by ";", e.g. 11-7;9-11
+     Session CSV format (one row per drill block):
+       date,focus,with,drill,minutes,result_count,result_unit,score_note,energy,effort,clicked,fix */
+  var MATCH_CSV_HEADER = ['date', 'event', 'partner', 'opponents', 'opp_rating', 'unforced_errors', 'fix', 'games'];
+  var SESSION_CSV_HEADER = ['date', 'focus', 'with', 'drill', 'minutes', 'result_count', 'result_unit', 'score_note', 'energy', 'effort', 'clicked', 'fix'];
+
+  function csvCell(v) {
+    var s = v === null || v === undefined ? '' : String(v);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function csvRow(cells) { return cells.map(csvCell).join(','); }
+
+  function sessionsToCSV(record) {
+    var lines = [csvRow(SESSION_CSV_HEADER)];
+    if (!record || !Array.isArray(record.sessions)) return lines.join('\n') + '\n';
+    record.sessions.forEach(function (s) {
+      (s.blocks || []).forEach(function (b) {
+        var d = drillById(b.drillId);
+        lines.push(csvRow([
+          s.date, s.focus, s.withWhom, d ? d.name : b.drillId, b.minutes,
+          b.result ? b.result.count : '', b.result ? b.result.unit : '',
+          b.score, s.energy, s.effort, s.clicked, s.fix
+        ]));
+      });
+    });
+    return lines.join('\n') + '\n';
+  }
+
+  function matchesToCSV(matches) {
+    var lines = [csvRow(MATCH_CSV_HEADER)];
+    if (!Array.isArray(matches)) return lines.join('\n') + '\n';
+    matches.forEach(function (m) {
+      lines.push(csvRow([
+        m.date, m.event, m.partner, m.opponents, m.oppRating,
+        (m.ue === null || m.ue === undefined) ? '' : m.ue, m.fix,
+        (m.games || []).map(function (g) { return g.us + '-' + g.them; }).join(';')
+      ]));
+    });
+    return lines.join('\n') + '\n';
+  }
+
+  /* Minimal RFC-4180 parser: quotes, doubled quotes, embedded
+     commas/newlines. Returns an array of string arrays. */
+  function parseCSV(text) {
+    var rows = [], row = [], cell = '', inQ = false, i, c;
+    var s = String(text == null ? '' : text);
+    for (i = 0; i < s.length; i++) {
+      c = s[i];
+      if (inQ) {
+        if (c === '"') {
+          if (s[i + 1] === '"') { cell += '"'; i++; }
+          else inQ = false;
+        } else cell += c;
+      } else if (c === '"') {
+        inQ = true;
+      } else if (c === ',') {
+        row.push(cell); cell = '';
+      } else if (c === '\n' || c === '\r') {
+        if (c === '\r' && s[i + 1] === '\n') i++;
+        row.push(cell); cell = '';
+        rows.push(row); row = [];
+      } else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(function (r) { return !(r.length === 1 && r[0].trim() === ''); });
+  }
+
+  /* Parse match-log CSV back into match records. Returns
+     {matches, errors:[strings with line numbers]} — valid rows import
+     even when other rows fail, and every failure is named. */
+  function matchesFromCSV(text) {
+    var out = { matches: [], errors: [] };
+    var rows = parseCSV(text);
+    if (!rows.length) { out.errors.push('The file is empty.'); return out; }
+    var header = rows[0].map(function (h) { return h.trim().toLowerCase(); });
+    var headerOk = header.length === MATCH_CSV_HEADER.length &&
+      MATCH_CSV_HEADER.every(function (h, i) { return header[i] === h; });
+    if (!headerOk) {
+      out.errors.push('Row 1: header must be exactly: ' + MATCH_CSV_HEADER.join(','));
+      return out;
+    }
+    rows.slice(1).forEach(function (cells, idx) {
+      var line = idx + 2;
+      if (cells.length !== MATCH_CSV_HEADER.length) {
+        out.errors.push('Row ' + line + ': expected ' + MATCH_CSV_HEADER.length + ' fields, found ' + cells.length + '.');
+        return;
+      }
+      var date = cells[0].trim(), gamesText = cells[7].trim();
+      if (!isISODate(date)) { out.errors.push('Row ' + line + ': date "' + date + '" is not YYYY-MM-DD.'); return; }
+      var games = [], badGame = false;
+      if (gamesText) {
+        gamesText.split(';').forEach(function (pair) {
+          var m = /^\s*(\d{1,2})\s*-\s*(\d{1,2})\s*$/.exec(pair);
+          if (!m) { badGame = true; return; }
+          games.push({ us: +m[1], them: +m[2] });
+        });
+      }
+      if (badGame || !games.length || games.length > 5) {
+        out.errors.push('Row ' + line + ': games must be 1–5 scores like "11-7;9-11".');
+        return;
+      }
+      var ue = null;
+      if (cells[5].trim() !== '') {
+        var u = Math.round(+cells[5]);
+        if (!isFinite(u) || u < 0 || u > 999) { out.errors.push('Row ' + line + ': unforced_errors must be a whole number 0–999.'); return; }
+        ue = u;
+      }
+      out.matches.push({
+        id: '', date: date,
+        event: cells[1].trim().slice(0, 80), partner: cells[2].trim().slice(0, 80),
+        opponents: cells[3].trim().slice(0, 80), oppRating: cells[4].trim().slice(0, 10),
+        ue: ue, fix: cells[6].trim().slice(0, 200), games: games
+      });
+    });
+    return out;
+  }
+
   /* ---------------- record shape / backup hardening ---------------- */
   function blankRecord() {
     return {
-      version: 1,
+      version: 3,
       profile: { name: '', hand: 'right', homeCourt: '', rating: '', paddle: '', style: '', why: '', tier: 'competitive' },
+      ratings: [],
       bests: {},
       planned: null,
+      plans: [],
+      activePlanId: null,
       sessions: [],
       assessments: [],
       goals: [],
@@ -430,6 +739,19 @@
     return isFinite(n) ? Math.min(10, Math.max(1, n)) : null;
   }
 
+  /* A block's structured numeric result: {count, unit} or null.
+     The unit is checked against the drill's own measure so imported
+     files can't invent units; the count is clamped to sane range. */
+  function normalizeResult(result, drill) {
+    if (!isPlainObject(result) || !drill || !drill.measure) return null;
+    var n = +result.count;
+    if (!isFinite(n)) return null;
+    return {
+      count: Math.min(9999, Math.max(0, Math.round(n * 10) / 10)),
+      unit: drill.measure.unit
+    };
+  }
+
   function normalizeBlocks(blocks) {
     if (!Array.isArray(blocks)) return [];
     var out = [];
@@ -438,10 +760,27 @@
       out.push({
         drillId: b.drillId,
         minutes: Math.min(240, Math.max(0, coerceMinutes(b.minutes))),
-        score: str(b.score, 60)
+        score: str(b.score, 60),
+        result: normalizeResult(b.result, DRILL_BY_ID[b.drillId])
       });
     });
     return out;
+  }
+
+  /* One named session plan. `planned` on the record mirrors the
+     active plan (date/focus/warmups/blocks/name) for compatibility
+     with everything that predates named plans. */
+  function normalizePlan(p, fallbackName) {
+    return {
+      id: str(p && p.id, 40) || '',
+      name: str(p && p.name, 60) || fallbackName || 'Plan',
+      date: str(p && p.date, 10),
+      focus: str(p && p.focus, 120),
+      warmups: WARMUPS.map(function (_, i) {
+        return !!(p && Array.isArray(p.warmups) && p.warmups[i] === true);
+      }),
+      blocks: normalizeBlocks(p && p.blocks).map(function (b) { return { drillId: b.drillId, minutes: b.minutes }; })
+    };
   }
 
   function normalizeRecord(r) {
@@ -457,22 +796,80 @@
       out.profile.why = str(r.profile.why, 500);
       out.profile.tier = normalizeTier(r.profile.tier);
     }
+    if (Array.isArray(r.ratings)) {
+      r.ratings.forEach(function (entry) {
+        if (!isPlainObject(entry)) return;
+        var date = str(entry.date, 10);
+        var value = str(entry.value, 6).trim();
+        if (!isISODate(date) || !isFinite(parseFloat(value))) return;
+        out.ratings.push({ date: date, value: value });
+      });
+      out.ratings.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    }
     if (isPlainObject(r.bests)) {
       Object.keys(r.bests).forEach(function (id) {
-        if (!DRILL_BY_ID[id] || !isPlainObject(r.bests[id])) return;
-        out.bests[id] = { value: str(r.bests[id].value, 60), date: str(r.bests[id].date, 10) };
+        var drill = DRILL_BY_ID[id];
+        if (!drill || !isPlainObject(r.bests[id])) return;
+        var b = r.bests[id];
+        var count = null;
+        if (isFinite(+b.count) && b.count !== null && b.count !== undefined && b.count !== '') {
+          count = Math.min(9999, Math.max(0, Math.round((+b.count) * 10) / 10));
+        } else if (typeof b.value === 'string') {
+          // v1/v2 bests were free text ("24 in a row") — recover the
+          // number so the best is numeric from here on.
+          var m = /-?\d+(\.\d+)?/.exec(b.value);
+          if (m && drill.measure) count = +m[0];
+        }
+        var value = str(b.value, 60);
+        if (!value && count !== null && drill.measure) value = formatCount(count, drill.measure);
+        var date = str(b.date, 10);
+        var history = [];
+        if (Array.isArray(b.history)) {
+          b.history.forEach(function (h) {
+            if (!isPlainObject(h)) return;
+            var hc = isFinite(+h.count) && h.count !== null && h.count !== '' ? Math.min(9999, Math.max(0, Math.round((+h.count) * 10) / 10)) : null;
+            history.push({
+              value: str(h.value, 60) || (hc !== null && drill.measure ? formatCount(hc, drill.measure) : ''),
+              count: hc,
+              unit: drill.measure ? drill.measure.unit : '',
+              date: str(h.date, 10)
+            });
+          });
+        }
+        if (!history.length && (value || count !== null)) {
+          history.push({ value: value, count: count, unit: drill.measure ? drill.measure.unit : '', date: date });
+        }
+        out.bests[id] = {
+          value: value,
+          count: count,
+          unit: drill.measure ? drill.measure.unit : '',
+          date: date,
+          history: history
+        };
       });
     }
-    if (isPlainObject(r.planned)) {
-      out.planned = {
-        date: str(r.planned.date, 10),
-        focus: str(r.planned.focus, 120),
-        warmups: WARMUPS.map(function (_, i) {
-          return Array.isArray(r.planned.warmups) ? r.planned.warmups[i] === true : false;
-        }),
-        blocks: normalizeBlocks(r.planned.blocks).map(function (b) { return { drillId: b.drillId, minutes: b.minutes }; })
-      };
+    /* Named plans: a v1/v2 record's single `planned` migrates to
+       "Plan 1". `planned` on the normalized record mirrors the
+       active plan so pre-v3 readers keep working. */
+    var plans = [];
+    if (Array.isArray(r.plans)) {
+      r.plans.forEach(function (p, i) {
+        if (isPlainObject(p)) plans.push(normalizePlan(p, 'Plan ' + (i + 1)));
+      });
     }
+    if (!plans.length && isPlainObject(r.planned)) {
+      plans.push(normalizePlan(r.planned, 'Plan 1'));
+    }
+    plans.forEach(function (p, i) { if (!p.id) p.id = 'plan-' + (i + 1); });
+    var active = null;
+    plans.forEach(function (p) { if (p.id === r.activePlanId) active = p; });
+    if (!active) active = plans.length ? plans[plans.length - 1] : null;
+    out.plans = plans;
+    out.activePlanId = active ? active.id : null;
+    out.planned = active ? {
+      date: active.date, focus: active.focus, warmups: active.warmups,
+      blocks: active.blocks, name: active.name
+    } : null;
     if (Array.isArray(r.sessions)) {
       out.sessions = r.sessions.filter(isPlainObject).map(function (s) {
         return {
@@ -497,7 +894,15 @@
             if (v !== null) scores[sk.name] = v;
           });
         }
-        return { id: str(a.id, 40) || 'a', date: str(a.date, 10), scores: scores, note: str(a.note, 300) };
+        var measured = {};
+        if (isPlainObject(a.measured)) {
+          SKILLS.forEach(function (sk) {
+            if (!sk.measure || a.measured[sk.name] === undefined) return;
+            var n = +a.measured[sk.name];
+            if (isFinite(n)) measured[sk.name] = Math.min(9999, Math.max(0, Math.round(n * 10) / 10));
+          });
+        }
+        return { id: str(a.id, 40) || 'a', date: str(a.date, 10), scores: scores, measured: measured, note: str(a.note, 300) };
       });
     }
     if (Array.isArray(r.goals)) {
@@ -524,12 +929,19 @@
             });
           });
         }
+        var ue = null;
+        if (m.ue !== null && m.ue !== undefined && m.ue !== '') {
+          var un = Math.round(+m.ue);
+          if (isFinite(un)) ue = Math.min(999, Math.max(0, un));
+        }
         return {
           id: str(m.id, 40) || 'm',
           date: str(m.date, 10),
           partner: str(m.partner, 80),
           opponents: str(m.opponents, 80),
           event: str(m.event, 80),
+          oppRating: str(m.oppRating, 10),
+          ue: ue,
           games: games,
           fix: str(m.fix, 200)
         };
@@ -556,6 +968,10 @@
     }
     if (r.sessions.some(function (s) { return s.blocks !== undefined && !Array.isArray(s.blocks); })) return false;
     if (r.planned && r.planned.blocks !== undefined && !Array.isArray(r.planned.blocks)) return false;
+    if (r.ratings !== undefined && !Array.isArray(r.ratings)) return false;
+    if (r.plans !== undefined && !Array.isArray(r.plans)) return false;
+    if (Array.isArray(r.plans) && r.plans.some(function (p) { return !isPlainObject(p); })) return false;
+    if (r.activePlanId !== undefined && r.activePlanId !== null && typeof r.activePlanId !== 'string') return false;
     return true;
   }
 
@@ -573,7 +989,7 @@
   function parseBackup(obj) {
     if (!isPlainObject(obj)) return null;
     if (obj.app !== PRODUCT_ID) return null;
-    if (obj.version !== BACKUP_VERSION) return null;
+    if (ACCEPTED_BACKUP_VERSIONS.indexOf(obj.version) === -1) return null;
     if (!validateRecordShape(obj.data)) return null;
     return normalizeRecord(obj.data);
   }
@@ -593,11 +1009,24 @@
       rating: '3.5', paddle: 'Sample 16mm carbon', style: 'Patient at the kitchen, still learning to attack',
       why: 'Sample data: Sam wants a 4.0 rating by the end of the season and fewer unforced errors on the third shot.'
     };
+    rec.ratings = [
+      { date: shift(-40), value: '3.25' },
+      { date: shift(-12), value: '3.5' }
+    ];
     rec.bests = {
-      d1: { value: '24 in a row', date: shift(-9) },
-      d5: { value: '6 of 10 in', date: shift(-7) },
-      d13: { value: '31 in a row', date: shift(-4) },
-      d17: { value: '13 of 20', date: shift(-2) }
+      d1: { value: '24 in a row', count: 24, unit: 'in a row', date: shift(-9), history: [
+        { value: '18 in a row', count: 18, unit: 'in a row', date: shift(-23) },
+        { value: '24 in a row', count: 24, unit: 'in a row', date: shift(-9) }
+      ] },
+      d5: { value: '6 of 10 in', count: 6, unit: 'in', date: shift(-7), history: [
+        { value: '6 of 10 in', count: 6, unit: 'in', date: shift(-7) }
+      ] },
+      d13: { value: '31 in a row', count: 31, unit: 'in a row', date: shift(-4), history: [
+        { value: '31 in a row', count: 31, unit: 'in a row', date: shift(-4) }
+      ] },
+      d17: { value: '13 of 20', count: 13, unit: 'in the back third', date: shift(-2), history: [
+        { value: '13 of 20', count: 13, unit: 'in the back third', date: shift(-2) }
+      ] }
     };
     rec.planned = {
       date: shift(1), focus: 'Third shot week — grooving the drop',
@@ -608,27 +1037,40 @@
         { drillId: 'd7', minutes: 10 }
       ]
     };
+    rec.plans = [{
+      id: 'sample-plan1', name: 'Plan 1',
+      date: rec.planned.date, focus: rec.planned.focus,
+      warmups: rec.planned.warmups, blocks: rec.planned.blocks
+    }];
+    rec.activePlanId = 'sample-plan1';
     rec.sessions = [
       { id: 'sample-s1', date: shift(-9), focus: 'Soft game basics', withWhom: 'Pat (sample partner)',
         blocks: [
-          { drillId: 'd1', minutes: 15, score: '24 in a row' },
-          { drillId: 'd2', minutes: 10, score: '38 total' },
-          { drillId: 'd4', minutes: 10, score: '6 of 10 in' }
+          { drillId: 'd1', minutes: 15, score: '24 in a row', result: { count: 24, unit: 'in a row' } },
+          { drillId: 'd2', minutes: 10, score: '38 total', result: { count: 38, unit: 'total' } },
+          { drillId: 'd4', minutes: 10, score: '6 of 10 in', result: { count: 6, unit: 'in' } }
         ], energy: 7, effort: 8, clicked: 'Keeping the paddle out front stopped the pops.', fix: 'Dinks were floating when tired — shorten the session.' },
       { id: 'sample-s2', date: shift(-4), focus: 'Hands and serves', withWhom: 'Solo + Pat',
         blocks: [
-          { drillId: 'd13', minutes: 12, score: '31 in a row' },
-          { drillId: 'd17', minutes: 15, score: '13 of 20' },
-          { drillId: 'd19', minutes: 10, score: '11 of 20 deep' }
+          { drillId: 'd13', minutes: 12, score: '31 in a row', result: { count: 31, unit: 'in a row' } },
+          { drillId: 'd17', minutes: 15, score: '13 of 20', result: { count: 13, unit: 'in the back third' } },
+          { drillId: 'd19', minutes: 10, score: '11 of 20 deep', result: { count: 11, unit: 'deep' } }
         ], energy: 8, effort: 7, clicked: 'Returns bought me time to get to the line.', fix: 'Split-step earlier on the way in.' }
     ];
     var scores = {};
     SKILLS.forEach(function (s, i) { scores[s.name] = [3, 3, 3, 2, 4, 2, 3, 2, 3, 3, 2, 3, 3, 3, 3, 4][i]; });
     var earlyScores = {};
     SKILLS.forEach(function (s, i) { earlyScores[s.name] = [2, 3, 2, 2, 4, 2, 2, 2, 2, 3, 2, 2, 3, 2, 3, 3][i]; });
+    var earlyMeasured = { 'Serve': 6, 'Dinks': 26, 'Third-shot drop': 4, 'Shot selection': 12 };
+    var measured = {
+      'Serve': 7, 'Return of serve': 8, 'Forehand drive': 3, 'Backhand drive': 5,
+      'Dinks': 38, 'Third-shot drop': 6, 'Third-shot drive': 7, 'Transition resets': 5,
+      'Volleys': 7, 'Blocks & counters': 6, 'Speed-ups & put-aways': 6, 'Overheads & lobs': 7,
+      'Footwork & split-step': 8, 'Court positioning': 8, 'Shot selection': 8, 'Mental game': 7
+    };
     rec.assessments = [
-      { id: 'sample-a0', date: shift(-40), scores: earlyScores, note: 'Sample early-season assessment — the starting line for the trend.' },
-      { id: 'sample-a1', date: shift(-12), scores: scores, note: 'Sample season-start assessment.' }
+      { id: 'sample-a0', date: shift(-40), scores: earlyScores, measured: earlyMeasured, note: 'Sample early-season assessment — the starting line for the trend.' },
+      { id: 'sample-a1', date: shift(-12), scores: scores, measured: measured, note: 'Sample season-start assessment.' }
     ];
     rec.goals = [
       { id: 'sample-g1', text: 'Third-shot drop lands in the kitchen 7 of 10', target: 'Drill 5 target', by: shift(30), done: false },
@@ -637,6 +1079,7 @@
     ];
     rec.matches = [
       { id: 'sample-m1', date: shift(-6), partner: 'Pat (sample)', opponents: 'Lee & Jordan (sample)', event: 'Open play',
+        oppRating: '3.75', ue: 14,
         games: [{ us: 11, them: 7 }, { us: 9, them: 11 }, { us: 11, them: 5 }],
         fix: 'Third shot floated in game 2 — drop it or drive it low, nothing in between.' }
     ];
@@ -648,6 +1091,7 @@
     BACKUP_VERSION: BACKUP_VERSION,
     FAMILIES: FAMILIES,
     DRILLS: DRILLS,
+    ALL_DRILLS: ALL_DRILLS,
     PROGRESSIONS: PROGRESSIONS,
     SKILLS: SKILLS,
     TIERS: TIERS,
@@ -660,6 +1104,18 @@
     tierById: tierById,
     normalizeTier: normalizeTier,
     standardFor: standardFor,
+    targetFor: targetFor,
+    formatCount: formatCount,
+    measuredStatus: measuredStatus,
+    measuredSummary: measuredSummary,
+    ratingTrend: ratingTrend,
+    matchSeasonTrend: matchSeasonTrend,
+    MATCH_CSV_HEADER: MATCH_CSV_HEADER,
+    SESSION_CSV_HEADER: SESSION_CSV_HEADER,
+    sessionsToCSV: sessionsToCSV,
+    matchesToCSV: matchesToCSV,
+    matchesFromCSV: matchesFromCSV,
+    parseCSV: parseCSV,
     coerceMinutes: coerceMinutes,
     sessionMinutes: sessionMinutes,
     validateBlocks: validateBlocks,

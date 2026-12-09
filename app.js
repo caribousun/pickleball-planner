@@ -53,6 +53,7 @@
   function hasData() {
     return record.sessions.length > 0 || record.matches.length > 0 ||
       record.assessments.length > 0 || record.goals.length > 0 ||
+      record.ratings.length > 0 ||
       record.planned !== null || record.profile.name !== '';
   }
 
@@ -92,6 +93,11 @@
       });
       html += '</optgroup>';
     });
+    html += '<optgroup label="Pro progressions">';
+    P.PROGRESSIONS.forEach(function (d) {
+      html += '<option value="' + d.id + '">' + esc(d.name) + ' (Pro)</option>';
+    });
+    html += '</optgroup>';
     return html;
   })();
 
@@ -99,19 +105,38 @@
     var withScore = !!(opts && opts.withScore);
     var onChange = (opts && opts.onChange) || function () {};
 
+    function syncUnit(row) {
+      if (!withScore) return;
+      var d = P.drillById(row.querySelector('.b-drill').value);
+      var unitEl = row.querySelector('.b-unit');
+      if (unitEl) unitEl.textContent = d && d.measure ? P.formatCount(d.measure.count, d.measure) + ' is the bar' : '';
+      var inp = row.querySelector('.b-result');
+      if (inp && d && d.measure) inp.placeholder = d.measure.of ? 'of ' + d.measure.of : 'count';
+    }
+
     function addRow(block) {
       var row = document.createElement('div');
       row.className = 'block-row' + (withScore ? '' : ' no-score');
       row.innerHTML =
         '<label>Drill <select class="b-drill">' + drillOptionsHtml + '</select></label>' +
         '<label>Minutes <input class="b-minutes" type="number" min="1" max="240" step="1" inputmode="numeric" value="10"></label>' +
-        (withScore ? '<label class="score-wrap">Score / result <input class="b-score" type="text" placeholder="e.g. 24 in a row" autocomplete="off"></label>' : '') +
+        (withScore ?
+          '<span class="score-wrap">' +
+          '<label>Result (count) <input class="b-result" type="number" min="0" max="9999" step="any" inputmode="decimal" autocomplete="off"></label>' +
+          '<span class="b-unit muted"></span>' +
+          '<label>Note <input class="b-score" type="text" placeholder="optional note" autocomplete="off"></label>' +
+          '</span>' : '') +
         '<button type="button" class="btn btn-ghost btn-sm b-remove" aria-label="Remove block">&times;</button>';
       if (block) {
         row.querySelector('.b-drill').value = block.drillId || 'd1';
         row.querySelector('.b-minutes').value = block.minutes || 10;
-        if (withScore) row.querySelector('.b-score').value = block.score || '';
+        if (withScore) {
+          row.querySelector('.b-score').value = block.score || '';
+          if (block.result) row.querySelector('.b-result').value = block.result.count;
+        }
       }
+      syncUnit(row);
+      row.querySelector('.b-drill').addEventListener('change', function () { syncUnit(row); });
       row.querySelector('.b-remove').addEventListener('click', function () { row.remove(); onChange(); });
       row.addEventListener('input', onChange);
       row.addEventListener('change', onChange);
@@ -126,7 +151,13 @@
           drillId: row.querySelector('.b-drill').value,
           minutes: P.coerceMinutes(row.querySelector('.b-minutes').value)
         };
-        if (withScore) b.score = row.querySelector('.b-score').value.trim();
+        if (withScore) {
+          b.score = row.querySelector('.b-score').value.trim();
+          var rv = row.querySelector('.b-result').value;
+          var d = P.drillById(b.drillId);
+          b.result = (rv !== '' && d && d.measure && isFinite(+rv))
+            ? { count: +rv, unit: d.measure.unit } : null;
+        }
         out.push(b);
       });
       return out;
@@ -202,13 +233,35 @@
     return names[+p[1] - 1] + ' ' + (+p[2]);
   }
 
-  function lineChartSVG(points, yMin, yMax, color) {
+  /* Value-label placement, shared by every chart: .chart-val is 10.5px
+     bold, so a label's glyph box runs ~0.82em above and ~0.24em below its
+     baseline. Clamp every value label so the whole glyph box stays inside
+     the viewBox — top ≥ 2, bottom ≤ H−2, and horizontally clear of the
+     y-axis labels. topBound lets the grouped chart keep its labels below
+     the legend band. (Newton V3-F1/V3-N1: labels used to sit at a fixed
+     offset above the point, so a series riding the axis maximum drew
+     them outside the SVG and clipped their tops.) */
+  var VAL_FS = 10.5;
+  function valX(cx, label, W, L) {
+    var hw = String(label).length * VAL_FS * 0.36 + 1; // est. half glyph width + slack
+    var lo = Math.max(L + 12, hw + 2), hi = Math.min(W - 12, W - hw - 2);
+    return lo > hi ? W / 2 : Math.max(lo, Math.min(hi, cx));
+  }
+  function valY(baseY, H, topBound) {
+    var top = (topBound || 2) + VAL_FS * 0.82;
+    var bot = H - 2 - VAL_FS * 0.24;
+    return Math.max(top, Math.min(bot, baseY));
+  }
+
+  function lineChartSVG(points, yMin, yMax, color, step) {
+    step = step || 1;
     var W = 340, H = 190, L = 30, R = 10, T = 14, B = 26;
     var iw = W - L - R, ih = H - T - B;
     function X(i) { return L + (points.length === 1 ? iw / 2 : (i / (points.length - 1)) * iw); }
     function Y(v) { return T + (1 - (v - yMin) / (yMax - yMin)) * ih; }
     var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Line chart">';
-    for (var gv = yMin; gv <= yMax; gv += 1) {
+    for (var gv = yMin; gv <= yMax + 1e-9; gv += step) {
+      gv = Math.round(gv * 100) / 100;
       s += '<line x1="' + L + '" y1="' + Y(gv) + '" x2="' + (W - R) + '" y2="' + Y(gv) + '" class="chart-grid"/>' +
         '<text x="' + (L - 5) + '" y="' + (Y(gv) + 3) + '" class="chart-axis" text-anchor="end">' + gv + '</text>';
     }
@@ -216,9 +269,8 @@
       points.map(function (p, i) { return X(i).toFixed(1) + ',' + Y(p.y).toFixed(1); }).join(' ') + '"/>';
     points.forEach(function (p, i) {
       var lx = Math.max(26, Math.min(W - 26, X(i))); // keep date labels inside the viewBox
-      var vx = Math.max(L + 12, Math.min(W - 12, X(i))); // keep value labels clear of the y-axis labels
       s += '<circle cx="' + X(i) + '" cy="' + Y(p.y) + '" r="4" fill="' + color + '"/>' +
-        '<text x="' + vx + '" y="' + (Y(p.y) - 8) + '" class="chart-val" text-anchor="middle">' + p.label + '</text>' +
+        '<text x="' + valX(X(i), p.label, W, L) + '" y="' + valY(Y(p.y) - 8, H) + '" class="chart-val" text-anchor="middle">' + p.label + '</text>' +
         '<text x="' + lx + '" y="' + (H - 8) + '" class="chart-axis" text-anchor="middle">' + esc(shortDate(p.x)) + '</text>';
     });
     return s + '</svg>';
@@ -239,14 +291,14 @@
     bars.forEach(function (b, i) {
       var cx = L + slot * i + slot / 2;
       s += '<rect x="' + (cx - bw / 2) + '" y="' + Y(b.y) + '" width="' + bw + '" height="' + (T + ih - Y(b.y)) + '" rx="3" fill="' + color + '"/>' +
-        '<text x="' + cx + '" y="' + (Y(b.y) - 5) + '" class="chart-val" text-anchor="middle">' + b.y + '</text>' +
+        '<text x="' + valX(cx, b.y, W, L) + '" y="' + valY(Y(b.y) - 5, H) + '" class="chart-val" text-anchor="middle">' + b.y + '</text>' +
         '<text x="' + Math.max(26, Math.min(W - 26, cx)) + '" y="' + (H - 8) + '" class="chart-axis" text-anchor="middle">' + esc(b.xlabel) + '</text>';
     });
     return s + '</svg>';
   }
 
   function groupedBarSVG(groups) {
-    var W = 340, H = 190, L = 30, R = 10, T = 22, B = 26;
+    var W = 340, H = 190, L = 30, R = 10, T = 30, B = 26; // T leaves a clear band under the legend (legend glyphs end ~y=13) so a max-height bar's value label never strikes it
     var iw = W - L - R, ih = H - T - B;
     var max = 1;
     groups.forEach(function (g) { max = Math.max(max, g.a, g.b); });
@@ -264,8 +316,8 @@
       var cx = L + slot * i + slot / 2;
       s += '<rect x="' + (cx - bw - 1) + '" y="' + Y(g.a) + '" width="' + bw + '" height="' + (T + ih - Y(g.a)) + '" fill="#1e7a4f"/>' +
         '<rect x="' + (cx + 1) + '" y="' + Y(g.b) + '" width="' + bw + '" height="' + (T + ih - Y(g.b)) + '" fill="#e63b2e"/>' +
-        '<text x="' + (cx - bw / 2 - 1) + '" y="' + (Y(g.a) - 4) + '" class="chart-val" text-anchor="middle">' + g.a + '</text>' +
-        '<text x="' + (cx + bw / 2 + 1) + '" y="' + (Y(g.b) - 4) + '" class="chart-val" text-anchor="middle">' + g.b + '</text>' +
+        '<text x="' + valX(cx - bw / 2 - 1, g.a, W, L) + '" y="' + valY(Y(g.a) - 4, H, 15) + '" class="chart-val" text-anchor="middle">' + g.a + '</text>' +
+        '<text x="' + valX(cx + bw / 2 + 1, g.b, W, L) + '" y="' + valY(Y(g.b) - 4, H, 15) + '" class="chart-val" text-anchor="middle">' + g.b + '</text>' +
         '<text x="' + Math.max(26, Math.min(W - 26, cx)) + '" y="' + (H - 8) + '" class="chart-axis" text-anchor="middle">' + esc(g.xlabel) + '</text>';
     });
     return s + '</svg>';
@@ -278,6 +330,19 @@
     $('trend-skill').innerHTML = sk.length >= 2
       ? lineChartSVG(sk.map(function (p) { return { x: p.date, y: p.average, label: p.average.toFixed(1) }; }), 1, 5, '#c22a20')
       : trendEmpty('Save two assessments and your skill average becomes a line you can read at a glance.');
+    var rt = P.ratingTrend(record.ratings);
+    if (rt.length >= 2) {
+      var lo = Math.min.apply(null, rt.map(function (p) { return p.value; }));
+      var hi = Math.max.apply(null, rt.map(function (p) { return p.value; }));
+      var yMin = Math.max(0, Math.floor((lo - 0.25) * 2) / 2);
+      var yMax = Math.min(6, Math.ceil((hi + 0.25) * 2) / 2);
+      if (yMax - yMin < 1) { yMax = yMin + 1; }
+      $('trend-rating').innerHTML = lineChartSVG(
+        rt.map(function (p) { return { x: p.date, y: p.value, label: String(p.value) }; }),
+        yMin, yMax, '#1e7a4f', 0.5);
+    } else {
+      $('trend-rating').innerHTML = trendEmpty('Add two dated rating entries in your Profile and your rating becomes a line — the climb, dated and real.');
+    }
     var wm = P.weeklyMinutesTrend(record.sessions, todayISO());
     $('trend-minutes').innerHTML = wm.length >= 2
       ? barChartSVG(wm.map(function (w) { return { y: w.minutes, xlabel: shortDate(w.weekStart) }; }), '#12263f')
@@ -286,6 +351,24 @@
     $('trend-matches').innerHTML = mp.length >= 2
       ? groupedBarSVG(mp.map(function (m) { return { a: m.pointsFor, b: m.pointsAgainst, xlabel: shortDate(m.date) }; }))
       : trendEmpty('Log two matches and your points for and against appear here, side by side.');
+    var season = P.matchSeasonTrend(record.matches);
+    $('trend-winrate').innerHTML = season.length >= 2
+      ? lineChartSVG(season.map(function (p) { return { x: p.date, y: p.winPct, label: p.winPct + '%' }; }), 0, 100, '#1e7a4f', 25)
+      : trendEmpty('Log two matches and your running win rate appears here.');
+    if (season.length >= 2) {
+      var dMin = Math.min(0, Math.min.apply(null, season.map(function (p) { return p.cumDiff; })));
+      var dMax = Math.max(0, Math.max.apply(null, season.map(function (p) { return p.cumDiff; })));
+      var span = Math.max(10, dMax - dMin);
+      var dStep = span > 60 ? 20 : (span > 25 ? 10 : 5);
+      dMin = Math.floor(dMin / dStep) * dStep;
+      dMax = Math.ceil(dMax / dStep) * dStep;
+      if (dMax === dMin) dMax = dMin + dStep;
+      $('trend-diff').innerHTML = lineChartSVG(
+        season.map(function (p) { return { x: p.date, y: p.cumDiff, label: (p.cumDiff > 0 ? '+' : '') + p.cumDiff }; }),
+        dMin, dMax, '#12263f', dStep);
+    } else {
+      $('trend-diff').innerHTML = trendEmpty('Log two matches and your cumulative point differential appears here.');
+    }
   }
 
   /* ---------------- session planner ---------------- */
@@ -318,8 +401,29 @@
     return out;
   }
 
+  function activePlan() {
+    var found = null;
+    record.plans.forEach(function (p) { if (p.id === record.activePlanId) found = p; });
+    return found || (record.plans.length ? record.plans[record.plans.length - 1] : null);
+  }
+
+  /* Keep `planned` as a mirror of the active plan. */
+  function syncPlannedMirror() {
+    var pl = activePlan();
+    record.planned = pl ? {
+      date: pl.date, focus: pl.focus, warmups: pl.warmups,
+      blocks: pl.blocks, name: pl.name
+    } : null;
+    record.activePlanId = pl ? pl.id : null;
+  }
+
   function renderPlanner() {
-    var pl = record.planned;
+    var pl = activePlan();
+    var sel = $('p-plan-select');
+    sel.innerHTML = record.plans.map(function (p) {
+      return '<option value="' + esc(p.id) + '"' + (pl && p.id === pl.id ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+    }).join('') || '<option value="">No plans yet</option>';
+    $('p-name').value = pl ? pl.name : '';
     $('p-date').value = pl ? pl.date : todayISO();
     $('p-focus').value = pl ? pl.focus : '';
     renderPlanWarmups(pl ? pl.warmups : null);
@@ -327,20 +431,68 @@
     var has = !!pl;
     $('p-log-done').hidden = !has;
     $('p-print').hidden = !has;
+    $('p-print-full').hidden = !has;
     $('p-clear').hidden = !has;
+    $('p-plan-delete').hidden = !has;
   }
+
+  $('p-plan-select').addEventListener('change', function () {
+    record.activePlanId = this.value;
+    syncPlannedMirror();
+    save(); render();
+  });
+
+  $('p-plan-new').addEventListener('click', function () {
+    var name = window.prompt('Name the new plan:', 'Plan ' + (record.plans.length + 1));
+    if (name === null) return;
+    var pl = {
+      id: uid(), name: name.trim() || ('Plan ' + (record.plans.length + 1)),
+      date: todayISO(), focus: '',
+      warmups: P.WARMUPS.map(function () { return false; }),
+      blocks: [{ drillId: 'd1', minutes: 15 }]
+    };
+    record.plans.push(pl);
+    record.activePlanId = pl.id;
+    syncPlannedMirror();
+    save(); render();
+    toast('New plan started: ' + pl.name + '.');
+  });
+
+  $('p-plan-delete').addEventListener('click', function () {
+    var pl = activePlan();
+    if (!pl) return;
+    if (!window.confirm('Delete the plan "' + pl.name + '"?')) return;
+    record.plans = record.plans.filter(function (p) { return p.id !== pl.id; });
+    syncPlannedMirror();
+    save(); render();
+    toast('Plan deleted.');
+  });
 
   $('plan-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var blocks = planBlocks.getBlocks();
     var v = P.validateBlocks(blocks);
     if (!v.ok) { toast(v.errors[0]); return; }
-    record.planned = {
+    var data = {
       date: $('p-date').value || todayISO(),
       focus: $('p-focus').value.trim(),
       warmups: planWarmupState(),
       blocks: blocks.map(function (b) { return { drillId: b.drillId, minutes: b.minutes }; })
     };
+    var pl = activePlan();
+    if (pl) {
+      pl.name = $('p-name').value.trim() || pl.name;
+      pl.date = data.date; pl.focus = data.focus;
+      pl.warmups = data.warmups; pl.blocks = data.blocks;
+    } else {
+      pl = {
+        id: uid(), name: $('p-name').value.trim() || 'Plan 1',
+        date: data.date, focus: data.focus, warmups: data.warmups, blocks: data.blocks
+      };
+      record.plans.push(pl);
+      record.activePlanId = pl.id;
+    }
+    syncPlannedMirror();
     save(); render();
     toast('Session planned. See you on the court.');
   });
@@ -348,47 +500,71 @@
   $('p-add-block').addEventListener('click', function () { planBlocks.addRow(null); });
 
   $('p-clear').addEventListener('click', function () {
-    if (!window.confirm('Clear the planned session?')) return;
-    record.planned = null;
+    var pl = activePlan();
+    if (!pl) return;
+    if (!window.confirm('Delete the plan "' + pl.name + '"?')) return;
+    record.plans = record.plans.filter(function (p) { return p.id !== pl.id; });
+    syncPlannedMirror();
     save(); render();
-    toast('Plan cleared.');
+    toast('Plan deleted.');
   });
 
   $('p-log-done').addEventListener('click', function () {
-    var pl = record.planned;
+    var pl = activePlan();
     if (!pl) return;
     record.sessions.push({
       id: uid(), date: pl.date || todayISO(), focus: pl.focus, withWhom: '',
-      blocks: pl.blocks.map(function (b) { return { drillId: b.drillId, minutes: b.minutes, score: '' }; }),
+      blocks: pl.blocks.map(function (b) { return { drillId: b.drillId, minutes: b.minutes, score: '', result: null }; }),
       energy: null, effort: null, clicked: '', fix: ''
     });
-    record.planned = null;
     save(); render();
-    toast('Logged. Add scores and notes in the Session Log.');
+    toast('Logged. The plan stays saved — add scores and notes in the Session Log.');
     document.getElementById('log').scrollIntoView();
   });
 
   $('p-print').addEventListener('click', function () {
-    if (!record.planned) return;
-    fillPrintSheet(record.planned);
+    var pl = activePlan();
+    if (!pl) return;
+    fillPrintSheet(pl, false);
     window.print();
   });
 
-  function fillPrintSheet(pl) {
+  $('p-print-full').addEventListener('click', function () {
+    var pl = activePlan();
+    if (!pl) return;
+    fillPrintSheet(pl, true);
+    window.print();
+  });
+
+  /* full=true is the coach handout: every drill's complete
+     how-it-works text prints, so a student can run the session
+     from the sheet alone. Targets print at the player's tier. */
+  function fillPrintSheet(pl, full) {
+    var tier = currentTier();
     var rows = pl.blocks.map(function (b) {
       var d = P.drillById(b.drillId);
-      return '<tr><td>' + esc(d ? d.name : b.drillId) + '</td><td>' + esc(d ? d.target : '') + '</td><td>' + b.minutes + '</td><td></td></tr>';
+      return '<tr><td>' + esc(d ? d.name : b.drillId) + '</td><td>' + esc(d ? P.targetFor(d, tier) : '') + '</td><td>' + b.minutes + '</td><td></td></tr>';
     }).join('');
     var checks = P.WARMUPS.map(function (w, i) {
       return '<p class="checkline">' + (pl.warmups && pl.warmups[i] ? '&#9746;' : '&#9744;') + ' ' + esc(w) + '</p>';
     }).join('');
+    var instructions = '';
+    if (full) {
+      instructions = '<h2>Drill instructions</h2>' + pl.blocks.map(function (b) {
+        var d = P.drillById(b.drillId);
+        if (!d) return '';
+        return '<h3>' + esc(d.name) + '</h3><p>' + esc(d.how) + '</p>' +
+          '<p><strong>Target:</strong> ' + esc(P.targetFor(d, tier)) + '</p>';
+      }).join('');
+    }
     $('print-sheet').innerHTML =
-      '<h1>Practice Session Plan</h1>' +
-      '<p class="muted">' + esc(fmtDate(pl.date)) + (pl.focus ? ' — ' + esc(pl.focus) : '') +
+      '<h1>Practice Session Plan' + (full ? ' — Full Instructions' : '') + '</h1>' +
+      '<p class="muted">' + esc(pl.name ? pl.name + ' · ' : '') + esc(fmtDate(pl.date)) + (pl.focus ? ' — ' + esc(pl.focus) : '') +
       (record.profile.name ? ' — ' + esc(record.profile.name) : '') + '</p>' +
       '<h2>Warm-up</h2>' + checks +
       '<h2>Drill blocks (' + P.sessionMinutes(pl.blocks) + ' minutes)</h2>' +
       '<table><tr><th>Drill</th><th>Target</th><th>Minutes</th><th>Score / notes</th></tr>' + rows + '</table>' +
+      instructions +
       '<h2>After the session</h2><p>What clicked: _______________________________________________</p>' +
       '<p>The one fix: _______________________________________________</p>';
   }
@@ -427,8 +603,10 @@
     list.innerHTML = record.sessions.slice().reverse().map(function (s) {
       var blocks = s.blocks.map(function (b) {
         var d = P.drillById(b.drillId);
+        var resultText = b.result && d && d.measure ? P.formatCount(b.result.count, d.measure) : '';
         return '<li>' + esc(d ? d.name : b.drillId) + ' — ' + b.minutes + ' min' +
-          (b.score ? ' · <strong>' + esc(b.score) + '</strong>' : '') + '</li>';
+          (resultText ? ' · <strong>' + esc(resultText) + '</strong>' : '') +
+          (b.score ? ' · ' + esc(b.score) : '') + '</li>';
       }).join('');
       return '<article class="entry"><div class="entry-head"><strong>' + esc(fmtDate(s.date)) + '</strong>' +
         '<span class="meta">' + P.sessionMinutes(s.blocks) + ' min' + (s.withWhom ? ' · with ' + esc(s.withWhom) : '') + '</span></div>' +
@@ -476,6 +654,29 @@
 
   /* ---------------- drill library ---------------- */
   var familyFilter = 'all';
+
+  function bestCardHtml(d, famName, badge) {
+    var best = record.bests[d.id];
+    var target = P.targetFor(d, currentTier());
+    var historyHtml = '';
+    if (best && best.history && best.history.length) {
+      historyHtml = '<ul class="best-history">' + best.history.slice().reverse().slice(0, 5).map(function (h) {
+        return '<li>' + esc(h.value) + (h.date ? ' · ' + esc(fmtDate(h.date)) : '') + '</li>';
+      }).join('') + '</ul>';
+    }
+    return '<article class="drill-card' + (d.progression ? ' prog-card' : '') + '">' +
+      '<span class="fam">' + esc(badge) + ' · ' + esc(famName) + '</span>' +
+      '<h4>' + esc(d.name) + '</h4>' +
+      '<p>' + esc(d.how) + '</p>' +
+      '<p>Target (' + esc(P.tierById(currentTier()).name) + '): <span class="target">' + esc(target) + '</span>' +
+      (best && best.value ? ' · My best: <strong>' + esc(best.value) + '</strong>' + (best.date ? ' (' + esc(fmtDate(best.date)) + ')' : '') : '') + '</p>' +
+      historyHtml +
+      '<div class="best-row"><label>My best (count) <input type="number" min="0" max="9999" step="any" inputmode="decimal" data-best-input="' + d.id + '" value="' + (best && best.count !== null && best.count !== undefined ? best.count : '') + '" placeholder="' + (d.measure ? esc(String(d.measure.count)) : '') + '" autocomplete="off"></label>' +
+      '<span class="best-unit muted">' + (d.measure ? esc(d.measure.of ? 'of ' + d.measure.of + ' ' + d.measure.unit : d.measure.unit) : '') + '</span>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-best-save="' + d.id + '">Save best</button>' +
+      '<button type="button" class="btn btn-primary btn-sm" data-add-plan="' + d.id + '">Add to session plan</button></div></article>';
+  }
+
   function renderLibrary() {
     var fw = $('family-filter');
     fw.innerHTML = '';
@@ -493,51 +694,51 @@
       if (familyFilter !== 'all' && familyFilter !== f.id) return;
       html += '<h3 class="family-head">' + esc(f.name) + '</h3><p class="family-blurb">' + esc(f.blurb) + '</p>';
       P.drillsInFamily(f.id).forEach(function (d) {
-        var best = record.bests[d.id];
-        html += '<article class="drill-card">' +
-          '<span class="fam">Drill ' + d.id.slice(1) + ' · ' + esc(f.name) + '</span>' +
-          '<h4>' + esc(d.name) + '</h4>' +
-          '<p>' + esc(d.how) + '</p>' +
-          '<p>Target: <span class="target">' + esc(d.target) + '</span>' +
-          (best && best.value ? ' · My best: <strong>' + esc(best.value) + '</strong>' + (best.date ? ' (' + esc(fmtDate(best.date)) + ')' : '') : '') + '</p>' +
-          '<div class="best-row"><label>My best <input type="text" data-best-input="' + d.id + '" value="' + esc(best ? best.value : '') + '" placeholder="e.g. ' + esc(d.target) + '" autocomplete="off"></label>' +
-          '<button type="button" class="btn btn-ghost btn-sm" data-best-save="' + d.id + '">Save best</button>' +
-          '<button type="button" class="btn btn-primary btn-sm" data-add-plan="' + d.id + '">Add to session plan</button></div></article>';
+        html += bestCardHtml(d, f.name, 'Drill ' + d.id.slice(1));
       });
-      if (currentTier() === 'pro') {
-        html += '<h4 class="prog-head">Pro progressions · ' + esc(f.name) + '</h4>';
-        P.progressionsInFamily(f.id).forEach(function (p) {
-          html += '<article class="drill-card prog-card">' +
-            '<span class="fam">Pro progression · ' + esc(f.name) + '</span>' +
-            '<h4>' + esc(p.name) + '</h4>' +
-            '<p>' + esc(p.how) + '</p>' +
-            '<p>Target: <span class="target">' + esc(p.target) + '</span></p></article>';
-        });
-      }
+      html += '<h4 class="prog-head">Pro progressions · ' + esc(f.name) + '</h4>';
+      P.progressionsInFamily(f.id).forEach(function (d) {
+        html += bestCardHtml(d, f.name, 'Pro progression');
+      });
     });
     $('drill-list').innerHTML = html;
     $('drill-list').querySelectorAll('[data-best-save]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var id = btn.dataset.bestSave;
-        var val = $('drill-list').querySelector('[data-best-input="' + id + '"]').value.trim();
-        if (val) record.bests[id] = { value: val, date: todayISO() };
-        else delete record.bests[id];
+        var d = P.drillById(id);
+        var raw = $('drill-list').querySelector('[data-best-input="' + id + '"]').value;
+        if (raw === '' || !isFinite(+raw)) {
+          delete record.bests[id];
+          save(); render();
+          toast('Best cleared.');
+          return;
+        }
+        var count = Math.min(9999, Math.max(0, Math.round((+raw) * 10) / 10));
+        var prev = record.bests[id];
+        var history = prev && prev.history ? prev.history.slice() : [];
+        var lastEntry = history[history.length - 1];
+        var entry = { value: P.formatCount(count, d.measure), count: count, unit: d.measure.unit, date: todayISO() };
+        if (!lastEntry || lastEntry.count !== count || lastEntry.date !== entry.date) history.push(entry);
+        record.bests[id] = { value: entry.value, count: count, unit: d.measure.unit, date: entry.date, history: history };
         save(); render();
-        toast(val ? 'New best saved. Chase it again next session.' : 'Best cleared.');
+        toast('New best saved. Chase it again next session.');
       });
     });
     $('drill-list').querySelectorAll('[data-add-plan]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var blocks = record.planned ? record.planned.blocks.slice() : [];
-        blocks.push({ drillId: btn.dataset.addPlan, minutes: 10 });
-        record.planned = {
-          date: record.planned ? record.planned.date : todayISO(),
-          focus: record.planned ? record.planned.focus : '',
-          warmups: record.planned ? record.planned.warmups : P.WARMUPS.map(function () { return false; }),
-          blocks: blocks
-        };
+        var pl = activePlan();
+        if (!pl) {
+          pl = {
+            id: uid(), name: 'Plan 1', date: todayISO(), focus: '',
+            warmups: P.WARMUPS.map(function () { return false; }), blocks: []
+          };
+          record.plans.push(pl);
+          record.activePlanId = pl.id;
+        }
+        pl.blocks.push({ drillId: btn.dataset.addPlan, minutes: 10 });
+        syncPlannedMirror();
         save(); render();
-        toast('Added to your session plan.');
+        toast('Added to ' + pl.name + '.');
         document.getElementById('planner').scrollIntoView();
       });
     });
@@ -561,15 +762,17 @@
     var st = P.matchStats(record.matches);
     $('match-summary').textContent = st.played
       ? st.played + ' matches · ' + st.wins + 'W – ' + st.losses + 'L' + (st.draws ? ' – ' + st.draws + 'D' : '') +
-        ' · win rate ' + st.winPct + '% · points ' + st.pointsFor + ' for, ' + st.pointsAgainst + ' against.'
+        ' · win rate ' + st.winPct + '% · points ' + st.pointsFor + ' for, ' + st.pointsAgainst + ' against.' +
+        (st.uePerGame !== null ? ' Unforced errors: ' + st.uePerGame + ' per game across ' + st.ueMatches + ' tallied match' + (st.ueMatches === 1 ? '' : 'es') + '.' : '')
       : 'No matches logged yet. One fix per match, not five — pick the leak that cost the most points.';
     $('match-list').innerHTML = record.matches.slice().reverse().map(function (m) {
       var r = P.matchResult(m.games);
       var scores = m.games.map(function (g) { return g.us + '–' + g.them; }).join(', ');
       return '<article class="entry"><div class="entry-head"><strong>' + esc(fmtDate(m.date)) + '</strong>' +
         (r ? '<span class="result-chip result-' + r + '">' + r + '</span>' : '') + '</div>' +
-        '<p class="meta">' + esc([m.event, m.partner ? 'with ' + m.partner : '', m.opponents ? 'vs ' + m.opponents : ''].filter(Boolean).join(' · ')) + '</p>' +
+        '<p class="meta">' + esc([m.event, m.partner ? 'with ' + m.partner : '', m.opponents ? 'vs ' + m.opponents : '', m.oppRating ? 'opp. rating ' + m.oppRating : ''].filter(Boolean).join(' · ')) + '</p>' +
         '<p>Games: ' + esc(scores) + '</p>' +
+        (m.ue !== null && m.ue !== undefined ? '<p class="meta">Unforced errors: ' + m.ue + ' (' + (Math.round((m.ue / m.games.length) * 10) / 10) + ' per game)</p>' : '') +
         (m.fix ? '<p><strong>The one fix:</strong> ' + esc(m.fix) + '</p>' : '') +
         '<button type="button" class="btn btn-danger-ghost btn-sm" data-del-match="' + esc(m.id) + '">Delete entry</button></article>';
     }).join('');
@@ -591,10 +794,14 @@
       if (us !== '' || them !== '') games.push({ us: Math.max(0, Math.round(+us) || 0), them: Math.max(0, Math.round(+them) || 0) });
     });
     if (!games.length) { toast('Enter at least one game score.'); return; }
+    var ueRaw = $('m-ue').value;
     record.matches.push({
       id: uid(), date: $('m-date').value || todayISO(),
       partner: $('m-partner').value.trim(), opponents: $('m-opponents').value.trim(),
-      event: $('m-event').value.trim(), games: games, fix: $('m-fix').value.trim()
+      event: $('m-event').value.trim(),
+      oppRating: $('m-opprating').value.trim(),
+      ue: ueRaw === '' ? null : Math.min(999, Math.max(0, Math.round(+ueRaw) || 0)),
+      games: games, fix: $('m-fix').value.trim()
     });
     save(); render();
     $('match-form').reset();
@@ -609,12 +816,22 @@
     var html = '';
     P.SKILLS.forEach(function (s) {
       var cur = latest ? latest.scores[s.name] : null;
+      var curM = latest && latest.measured ? latest.measured[s.name] : null;
       var opts = '<option value="">—</option>';
       for (var v = 1; v <= 5; v++) {
         opts += '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + v + '</option>';
       }
+      var measureHtml = '';
+      if (s.measure) {
+        var st = curM !== null && curM !== undefined ? P.measuredStatus(s, curM, currentTier()) : null;
+        measureHtml = '<span class="smeasure"><label>Measured: ' + esc(s.measure.prompt) +
+          ' <input type="number" min="0" max="9999" step="any" inputmode="decimal" data-measured="' + esc(s.name) + '" value="' + (curM !== null && curM !== undefined ? curM : '') + '" aria-label="' + esc(s.name) + ' measured count"></label>' +
+          '<span class="muted">Bar: ' + s.measure.bars[currentTier()] + ' ' + esc(s.measure.unit) +
+          (st ? ' · <strong class="' + (st.met ? 'met' : 'short') + '">' + (st.met ? 'bar met' : 'short by ' + st.shortBy) + '</strong>' : '') +
+          '</span></span>';
+      }
       html += '<div class="skill-row"><span class="sname">' + esc(s.name) + '</span>' +
-        '<span class="sstd">' + esc(tier.anchor.charAt(0).toUpperCase() + tier.anchor.slice(1)) + ' looks like: ' + esc(P.standardFor(s, currentTier())) + '</span>' +
+        '<span class="sstd">' + esc(tier.anchor.charAt(0).toUpperCase() + tier.anchor.slice(1)) + ' looks like: ' + esc(P.standardFor(s, currentTier())) + measureHtml + '</span>' +
         '<select data-skill="' + esc(s.name) + '" aria-label="' + esc(s.name) + ' score">' + opts + '</select></div>';
     });
     $('skill-rows').innerHTML = html;
@@ -652,10 +869,20 @@
             prevLine = ' · average ' + (d > 0 ? '+' : '') + d + ' vs previous';
           }
         }
+        var ms = P.measuredSummary(a, currentTier());
+        var mNames = Object.keys(ms);
+        var measuredLine = mNames.length
+          ? '<p class="meta">Measured: ' + mNames.map(function (name) {
+              var st = ms[name];
+              var sk = P.SKILLS.filter(function (x) { return x.name === name; })[0];
+              return esc(name) + ' ' + st.count + ' ' + esc(sk.measure.unit) + ' (bar ' + st.bar + ' — ' + (st.met ? 'met' : 'short by ' + st.shortBy) + ')';
+            }).join(' · ') + '</p>'
+          : '';
         return '<article class="entry"><div class="entry-head"><strong>' + esc(fmtDate(a.date)) + '</strong>' +
           '<span class="meta">average ' + (s2.average !== null ? s2.average.toFixed(1) : '—') + prevLine + '</span></div>' +
           (a.note ? '<p>' + esc(a.note) + '</p>' : '') +
-          '<p class="meta">Lowest: ' + s2.lowest.map(function (x) { return esc(x.skill) + ' ' + x.score; }).join(', ') + '</p></article>';
+          '<p class="meta">Lowest: ' + s2.lowest.map(function (x) { return esc(x.skill) + ' ' + x.score; }).join(', ') + '</p>' +
+          measuredLine + '</article>';
       }).join('');
     } else {
       hist.innerHTML = '';
@@ -669,7 +896,11 @@
       if (sel.value !== '') scores[sel.dataset.skill] = +sel.value;
     });
     if (Object.keys(scores).length < 4) { toast('Rate at least four skills so the summary means something.'); return; }
-    record.assessments.push({ id: uid(), date: todayISO(), scores: scores, note: $('a-note').value.trim() });
+    var measured = {};
+    $('skill-rows').querySelectorAll('[data-measured]').forEach(function (inp) {
+      if (inp.value !== '' && isFinite(+inp.value)) measured[inp.dataset.measured] = Math.min(9999, Math.max(0, +inp.value));
+    });
+    record.assessments.push({ id: uid(), date: todayISO(), scores: scores, measured: measured, note: $('a-note').value.trim() });
     save(); render();
     toast('Assessment saved. Your leaks picked their drills.');
   });
@@ -717,6 +948,44 @@
   });
 
   /* ---------------- profile ---------------- */
+  function renderRatings() {
+    var wrap = $('rating-list');
+    if (!record.ratings.length) {
+      wrap.innerHTML = '<p class="muted">No dated rating entries yet. Add one each time your rating or DUPR moves — Trends turns them into your rating line.</p>';
+      return;
+    }
+    wrap.innerHTML = record.ratings.slice().reverse().map(function (r) {
+      return '<div class="rating-row"><span><strong>' + esc(r.value) + '</strong> · ' + esc(fmtDate(r.date)) + '</span>' +
+        '<button type="button" class="btn btn-danger-ghost btn-sm" data-rating-del="' + esc(r.date) + '|' + esc(r.value) + '">Delete</button></div>';
+    }).join('');
+    wrap.querySelectorAll('[data-rating-del]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var parts = btn.dataset.ratingDel.split('|');
+        var idx = record.ratings.findIndex(function (r) { return r.date === parts[0] && r.value === parts[1]; });
+        if (idx >= 0) record.ratings.splice(idx, 1);
+        var latest = record.ratings[record.ratings.length - 1];
+        record.profile.rating = latest ? latest.value : record.profile.rating;
+        save(); render();
+        toast('Rating entry deleted.');
+      });
+    });
+  }
+
+  $('rating-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var date = $('rt-date').value;
+    var value = $('rt-value').value.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !isFinite(parseFloat(value))) {
+      toast('Enter a date and a numeric rating, e.g. 3.75.');
+      return;
+    }
+    record.ratings.push({ date: date, value: value });
+    record.ratings.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    record.profile.rating = record.ratings[record.ratings.length - 1].value;
+    save(); render();
+    toast('Rating logged: ' + value + ' on ' + fmtDate(date) + '.');
+  });
+
   function renderProfile() {
     var p = record.profile;
     $('pr-name').value = p.name;
@@ -727,6 +996,7 @@
     $('pr-style').value = p.style;
     $('pr-why').value = p.why;
     syncTierUI();
+    renderRatings();
   }
 
   $('profile-form').addEventListener('submit', function (e) {
@@ -804,6 +1074,42 @@
     reader.readAsText(file);
   });
 
+  /* ---------------- CSV export / import ---------------- */
+  $('btn-csv-sessions').addEventListener('click', function () {
+    download('pickleball-sessions.csv',
+      new Blob([P.sessionsToCSV(record)], { type: 'text/csv' }));
+    toast('Session log downloaded as CSV — flat rows, drill names included.');
+  });
+
+  $('btn-csv-matches').addEventListener('click', function () {
+    download('pickleball-matches.csv',
+      new Blob([P.matchesToCSV(record.matches)], { type: 'text/csv' }));
+    toast('Match log downloaded as CSV.');
+  });
+
+  $('btn-csv-import').addEventListener('click', function () { $('file-csv-import').click(); });
+  $('file-csv-import').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    this.value = '';
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var result = P.matchesFromCSV(String(reader.result));
+      if (!result.matches.length) {
+        toast('No matches imported. ' + (result.errors[0] || 'Check the file format.'));
+        return;
+      }
+      var msg = 'Import ' + result.matches.length + ' match' + (result.matches.length === 1 ? '' : 'es') + ' from this CSV? They are ADDED to your match log — nothing is overwritten.' +
+        (result.errors.length ? '\n\nSkipped rows:\n' + result.errors.join('\n') : '');
+      if (!window.confirm(msg)) return;
+      result.matches.forEach(function (m) { m.id = uid(); record.matches.push(m); });
+      record.matches.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+      save(); render();
+      toast(result.matches.length + ' matches imported.');
+    };
+    reader.readAsText(file);
+  });
+
   $('btn-sample').addEventListener('click', function () {
     if (hasData() && !window.confirm('Load the sample data? It replaces what is currently in the app.')) return;
     record = P.sampleRecord(todayISO());
@@ -838,6 +1144,7 @@
   $('a-tier').innerHTML = tierOptionsHtml;
   $('l-date').value = todayISO();
   $('m-date').value = todayISO();
+  $('rt-date').value = todayISO();
   logBlocks.setBlocks(null);
   renderMatchForm();
   render();

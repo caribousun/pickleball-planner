@@ -169,6 +169,24 @@ table.days th { color: var(--ink-soft); font-size: .78rem; text-transform: upper
 /* Pro progressions ride the drill-card look with a ball-green edge. */
 .prog-head { margin: 16px 0 2px; color: var(--navy-deep); }
 .prog-card { border-left: 5px solid var(--ball-dark); background: #fbfdf3; }
+/* v3 additions: named-plan bar, numeric best editor, rating rows,
+   measured-count inputs inside the assessment. */
+.plan-bar { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 4px; }
+.plan-bar label { margin: 0; flex: 1; min-width: 200px; }
+.plan-bar .btn-row { margin: 0; }
+.best-unit { font-size: .82rem; align-self: center; }
+.best-history { margin: 6px 0 2px; padding-left: 1.1rem; font-size: .85rem; color: var(--ink-soft); }
+.best-history li { margin: 1px 0; }
+.rating-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.skill-row .smeasure { display: block; margin-top: 5px; font-size: .86rem; }
+.skill-row .smeasure label { display: inline; font-weight: 600; font-size: .86rem; }
+.skill-row .smeasure input { display: inline-block; width: 92px; margin: 0 4px; padding: 6px 8px; }
+.skill-row .smeasure .met { color: var(--good); }
+.skill-row .smeasure .short { color: var(--red-dark); }
+.score-wrap { display: flex; flex-direction: column; gap: 2px; }
+.score-wrap label { margin: 0; }
+.score-wrap .b-unit { font-size: .78rem; }
+#csv-panel code { font-size: .8rem; background: var(--paper); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; /* the import header is one long unbreakable token — let it wrap instead of pushing the phone page sideways (Newton V3-F2) */ }
 .tier-pick { max-width: 320px; }
 .toast {
   position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
@@ -188,4 +206,8 @@ table.days th { color: var(--ink-soft); font-size: .78rem; text-transform: upper
   #print-sheet th, #print-sheet td { border: 1px solid #999; padding: 7px 9px; text-align: left; font-size: .92rem; }
   #print-sheet .muted { color: #444; }
   #print-sheet .checkline { margin: 3px 0; }
+  /* Keep section headings with the lines they introduce — no orphaned
+     heading stranded at a page foot (Newton V3-N2). */
+  #print-sheet h2, #print-sheet h3 { break-after: avoid; page-break-after: avoid; }
+  #print-sheet tr { break-inside: avoid; page-break-inside: avoid; }
 }
